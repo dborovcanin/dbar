@@ -1365,6 +1365,24 @@ fn module_padding_that_cannot_be_drawn_is_rejected_by_name() {
 }
 
 #[test]
+fn a_border_that_cannot_be_drawn_is_rejected_by_name() {
+    for (extra, message) in [
+        (
+            "border = -1",
+            "[module.m]: border is a width of zero or more, not -1",
+        ),
+        ("border = nan", "zero or more"),
+        ("border = 1\nborder_color = \"$nope\"", "[module.m]"),
+        ("border = \"2px\"", "invalid type"),
+    ] {
+        let body = format!("source = \"cpu\"\n{extra}");
+        let error = format!("{:#}", Config::parse(&one_module(&body)).unwrap_err());
+        assert!(error.contains(message), "{extra:?} gave {error}");
+    }
+    Config::parse(&one_module("source = \"cpu\"\nborder = 0")).expect("no border at all");
+}
+
+#[test]
 fn a_bar_width_that_cannot_be_drawn_is_rejected() {
     for written in ["0", "-40", "\"0%\"", "\"150%\"", "\"1200px\"", "\"60\""] {
         let e = Config::parse(&format!("[bar]\nwidth = {written}\n")).expect_err(written);

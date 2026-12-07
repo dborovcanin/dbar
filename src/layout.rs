@@ -308,6 +308,9 @@ pub struct PlacedModule {
     pub foreground: Color,
     pub background: Color,
     pub radius: f32,
+    /// Width of the outline drawn inside the module's edge, zero for none.
+    pub border: f32,
+    pub border_color: Color,
     /// What a click here does, if anything.
     pub action: Option<ActionTarget>,
     /// The module's name, when a gesture on it has to name it.
@@ -557,6 +560,8 @@ impl SamePaint for PlacedModule {
             && self.foreground == other.foreground
             && self.background == other.background
             && self.radius == other.radius
+            && self.border == other.border
+            && self.border_color == other.border_color
             && match (&self.icon, &other.icon) {
                 (Some(a), Some(b)) => a.same_paint(b),
                 (None, None) => true,
@@ -1996,6 +2001,12 @@ impl SizedModule {
     /// one draw different geometry.
     fn carry_style(&mut self, at: f32, style: &Style) {
         let at = at.clamp(0.0, 1.0);
+        // An unset border colour is the foreground, so it is resolved against the colours
+        // it would have taken before either of them moves.
+        let outline = |from: &Style, ink: Color| from.border_color.unwrap_or(ink);
+        let closing = outline(style, style.foreground);
+        self.style.border_color = Some(outline(&self.style, self.foreground).mix(closing, at));
+        self.style.border += (style.border - self.style.border) * at;
         self.foreground = self.foreground.mix(style.foreground, at);
         self.background = self.background.mix(style.background, at);
         self.style.radius += (style.radius - self.style.radius) * at;
@@ -2006,6 +2017,8 @@ impl SizedModule {
         self.style.padding.top += (style.padding.top - self.style.padding.top) * at;
         self.style.padding.bottom += (style.padding.bottom - self.style.padding.bottom) * at;
         if let Some(hover) = self.hover_style.as_mut() {
+            hover.border_color = Some(outline(hover, hover.foreground).mix(closing, at));
+            hover.border += (style.border - hover.border) * at;
             hover.foreground = hover.foreground.mix(style.foreground, at);
             hover.background = hover.background.mix(style.background, at);
             hover.radius += (style.radius - hover.radius) * at;
@@ -2254,6 +2267,8 @@ fn place(
             foreground,
             background,
             radius: paint.radius,
+            border: paint.border,
+            border_color: paint.border_color.unwrap_or(foreground),
             action: m.action,
             name: m.name,
             alt: m.alt,
@@ -2669,6 +2684,8 @@ pub fn fault(
                 foreground: FAULT_COLOR,
                 background: Color::TRANSPARENT,
                 radius: 0.0,
+                border: 0.0,
+                border_color: Color::TRANSPARENT,
                 alt: None,
             }],
             separators: Vec::new(),

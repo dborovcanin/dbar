@@ -146,6 +146,10 @@ foreground = "$text"
 padding = 4
 background = "#00000000" # default: transparent
 radius = 0               # default: 0
+# A line just inside the module's edge, painted over the background. It takes no
+# room, so it never moves the contents, and hover and state rules may change it.
+border = 0               # default: 0
+# border_color = "$text" # default: the foreground
 # Room the wording does not need is the wording's: it sits in the middle of what
 # is left while the icon stays where it is, so a reading that gains a digit does
 # not slide its own icon sideways.
@@ -204,7 +208,7 @@ icon = "none"         # default: none
 icon_size = 20        # default: 1.6x the font size
 
 # No background of its own, so the group background shows through continuously.
-# Hover is paint-only: background, foreground and radius. Anything affecting
+# Hover is paint-only: background, foreground, radius and border. Anything affecting
 # metrics is ignored, so a module cannot resize under the pointer.
 [style.hovered]
 background = "$overlay"

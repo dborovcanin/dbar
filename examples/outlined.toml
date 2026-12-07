@@ -1,0 +1,400 @@
+# Kanagawa, outlined.
+#
+# Every reading is a chip drawn by its border rather than its fill. The chips sit
+# on a transparent bar in loose runs, and each run is a group with no ground of its
+# own, so the spacing between chips is the only thing that groups them.
+#
+# Run: dbar -c examples/outlined.toml
+#
+# A border takes the module's foreground unless it names a colour, so a reading
+# outlined in its own ink says only `border = 1`. States restyle the outline the
+# way other examples restyle the fill: a busy cpu turns its text and its edge
+# yellow and thickens it, and hovering a chip brightens its edge. The border is
+# painted inside the module, so none of that moves anything on the bar.
+#
+# Same modules, readings, refresh intervals and controls as gruvbox-islands.toml.
+# Weather and the calendar click run the scripts beside this file. The weather
+# wants curl, jq and a free OpenWeatherMap key in ~/.config/dbar/owm.key; with
+# no key it draws "unavailable" and the rest of the bar is unaffected.
+
+[bar]
+height = 32
+position = "top"
+layer = "bottom"
+margin = 7
+gap = 12
+font = "sans-serif 13"
+icon_size = 16
+
+[bar.background]
+color = "#00000000"
+
+[colors]
+background = "#1f1f28" # sumiInk1
+surface = "#1f1f28e6"  # the same, slightly see-through
+raised = "#363646"     # sumiInk5
+line = "#54546d"       # sumiInk6
+text = "#dcd7ba"       # fujiWhite
+subtext = "#727169"    # fujiGray
+accent = "#7e9cd8"     # crystalBlue
+secondary = "#7fb4ca"  # springBlue
+aqua = "#7aa89f"       # waveAqua
+violet = "#957fb8"     # oniViolet
+warning = "#e6c384"    # carpYellow
+critical = "#e46876"   # waveRed
+ink = "#16161d"        # sumiInk0
+
+[left]
+groups = ["info"]
+
+[center]
+groups = ["desktop", "mode"]
+
+[right]
+groups = ["media", "system", "connection", "power", "tray"]
+
+# Styles. Every chip has the same padding and radius, so swapping one style for
+# another only ever changes colour and line weight - never the chip's size.
+
+[style.panel]
+background = "$surface"
+foreground = "$text"
+border = 1
+border_color = "$line"
+padding = 7
+radius = 8
+icon_gap = 3
+
+# No `border_color`: the outline is the foreground, whatever that is.
+[style.cool]
+background = "$surface"
+foreground = "$secondary"
+border = 1
+padding = 7
+radius = 8
+icon_gap = 3
+
+[style.blue]
+background = "$surface"
+foreground = "$accent"
+border = 1
+padding = 7
+radius = 8
+icon_gap = 3
+
+[style.warning]
+background = "$surface"
+foreground = "$warning"
+border = 2
+padding = 7
+radius = 8
+icon_gap = 3
+
+[style.critical]
+background = "$critical"
+foreground = "$ink"
+border = 2
+border_color = "$text"
+padding = 7
+radius = 8
+icon_gap = 3
+
+[style.dim]
+foreground = "$subtext"
+border = 1
+border_color = "$raised"
+padding = 7
+radius = 8
+
+[style.pill]
+background = "$surface"
+foreground = "$text"
+border = 1
+border_color = "$line"
+padding = 7
+radius = 8
+
+[style.focused]
+background = "$surface"
+foreground = "$accent"
+border = 2
+padding = 7
+radius = 8
+
+# Hover is paint only, so it lends a brighter edge and a raised fill without
+# touching the chip's size.
+[style.hovered]
+background = "$raised"
+border_color = "$text"
+
+# Groups have no background, so each chip stands alone; `spacing` keeps the
+# chips of one run close and the bar's `gap` keeps runs apart.
+
+[group.info]
+modules = ["clock", "weather", "title"]
+spacing = 5
+
+[group.desktop]
+modules = ["workspaces"]
+spacing = 4
+
+[group.mode]
+modules = ["mode"]
+
+[group.media]
+modules = ["media"]
+
+[group.system]
+modules = ["cpu", "memory", "temperature"]
+spacing = 5
+
+[group.connection]
+modules = ["language", "network"]
+spacing = 5
+
+[group.power]
+modules = ["volume", "brightness", "battery"]
+spacing = 5
+
+[group.tray]
+modules = ["tray"]
+
+[menu]
+background = "$background"
+foreground = "$text"
+highlight = "$raised"
+disabled = "$subtext"
+separator = "$raised"
+radius = 8
+highlight_foreground = "$text"
+
+# Modules: formats, actions, state thresholds and source options come from
+# gruvbox-islands.toml.
+
+[module.workspaces]
+source = "workspaces"
+style = "dim"
+min_width = 27
+
+[module.workspaces.states.focused]
+focused = true
+style = "focused"
+
+[module.workspaces.states.visible]
+visible = true
+style = "pill"
+
+[module.workspaces.states.urgent]
+urgent = true
+style = "critical"
+
+[module.tray]
+source = "tray"
+style = "panel"
+padding = 6
+
+[module.tray.states.attention]
+field = "status"
+equals = "attention"
+background = "$critical"
+
+[module.media]
+source = "media"
+controls = true
+collapsible = true
+format = "{$artist  }$title"
+style = "panel"
+max_width = 150
+icon = "$pause"
+
+[module.media.states.paused]
+field = "status"
+equals = "paused"
+foreground = "$subtext"
+icon = "$play"
+
+[module.mode]
+source = "mode"
+format = "$mode"
+style = "panel"
+foreground = "$ink"
+icon = "$keyboard"
+background = "$warning"
+border = 0
+
+[module.title]
+source = "window"
+style = "panel"
+max_width = 170
+
+[module.cpu]
+source = "cpu"
+interval = "2s"
+format = "$utilization.n(d:0)"
+min_width = 62
+style = "cool"
+icon = "$cpu"
+
+[module.cpu.states.busy]
+above = 85
+style = "warning"
+
+[module.cpu.states.unreadable]
+state = "error"
+style = "critical"
+
+[module.memory]
+source = "memory"
+interval = "5s"
+format = "$percent.n(d:0)"
+format_alt = "$used.n(d:1) of $total.n(d:0){  swap $swap_percent}"
+min_width = 62
+style = "cool"
+icon = "$memory"
+
+[module.memory.states.full]
+above = 90
+style = "warning"
+
+[module.temperature]
+source = "temperature"
+interval = "5s"
+format = "$temp.n(d:0)"
+format_alt = "$temp.n(d:0) $label"
+min_width = 62
+style = "cool"
+icon = "$temperature"
+
+[module.temperature.states.warm]
+state = "warning"
+style = "warning"
+
+[module.temperature.states.hot]
+state = "critical"
+style = "critical"
+
+[module.language]
+source = "language"
+format = "$short"
+format_alt = "$layout"
+style = "panel"
+icon = "$keyboard"
+
+[module.language.layouts]
+"English (US)" = "EN"
+"Serbian (Latin)" = "SR"
+"Serbian" = "RS"
+
+[module.network]
+source = "network"
+interval = "2s"
+format = "$ssid|$device"
+format_alt = ["$down{  $up}", "$signal.n(d:0){  $dbm.n(d:0) dBm}"]
+style = "panel"
+icon = "$wifi"
+max_width = 110
+
+[module.network.states.offline]
+field = "state"
+equals = "down"
+icon = "$wifi-off"
+
+[module.network.states.hover]
+hover = true
+style = "hovered"
+
+[module.volume]
+source = "audio"
+scroll = "5%"
+format = "$volume.n(d:0)"
+format_alt = "$volume.n(d:0)  $device"
+min_width = 62
+style = "blue"
+icon = "$volume"
+
+[module.volume.states.headphones_muted]
+fields = { "muted" = "yes", "port" = "headphones" }
+foreground = "$subtext"
+icon = "$headphones-muted"
+
+[module.volume.states.muted]
+field = "muted"
+equals = "yes"
+foreground = "$subtext"
+icon = "$volume-muted"
+
+[module.volume.states.port]
+field = "port"
+equals = "headphones"
+icon = "$headphones"
+
+[module.volume.states.hover]
+hover = true
+style = "hovered"
+
+[module.brightness]
+source = "backlight"
+scroll = "5%"
+format = "$brightness.n(d:0)"
+min_width = 62
+style = "blue"
+icon = "$brightness"
+
+[module.battery]
+source = "battery"
+interval = "30s"
+format = "$percent.n(d:0)"
+format_alt = ["$percent.n(d:0)  $status{  $power.n(d:1)}  health $health.n(d:0)", "$percent.n(d:0){  $time.dur(style:short) left}"]
+min_width = 62
+style = "blue"
+icon = "$battery"
+
+[module.battery.states.plugged]
+field = "supply"
+equals = "mains"
+icon = "$battery-charging"
+
+[module.battery.states.warning]
+state = "warning"
+style = "warning"
+
+[module.battery.states.critical]
+state = "critical"
+style = "critical"
+
+# Middle click refreshes, right click changes wording, wheel changes location.
+[module.weather]
+source = "command"
+command = ["examples/weather.sh"]
+params = ["metric", "~/.config/dbar/owm.key", "45.2517,19.8369", "44.8147,20.4143", "43.9365,18.7986"]
+interval = "once"
+pages = true
+refresh_button = "middle"
+alt_button = "right"
+fields = { "icon" = "text", "weather" = "text", "location" = "text", "temp" = "number", "wind" = "number", "direction" = "text", "forecast_icon" = "text", "forecast_avg" = "number", "forecast_min" = "number", "forecast_max" = "number" }
+format = "{$icon }$weather|'unavailable'{ ($location)}{ $temp.n(d:0) °C}{, $wind.n(d:1) m/s $direction}"
+format_alt = ["{$forecast_icon }{$location, }next 9 h: $forecast_avg.n(d:0)|'unavailable'{ °C ($forecast_min.n(d:0) to $forecast_max.n(d:0))}", "{$icon }$temp.n(d:0)|'unavailable'"]
+style = "panel"
+max_width = 130
+
+[module.weather.states.stale]
+state = "error"
+foreground = "$subtext"
+
+[module.weather.states.hover]
+hover = true
+style = "hovered"
+
+# Left click opens the same external calendar as gruvbox-islands.toml.
+[module.clock]
+source = "time"
+interval = "1m"
+format = "$now.time(f:'%a %d %b  %H:%M')"
+on_click = { "left" = ["examples/sway_calendar.sh"] }
+style = "panel"
+foreground = "$accent"
+icon = "$clock"
+
+[module.clock.states.hover]
+hover = true
+style = "hovered"

@@ -576,6 +576,8 @@ struct RawStyle {
     foreground: Option<String>,
     padding: Option<RawSides<f32>>,
     radius: Option<f32>,
+    border: Option<f32>,
+    border_color: Option<String>,
     min_width: Option<f32>,
     max_width: Option<f32>,
     icon: Option<String>,
@@ -1438,6 +1440,13 @@ pub struct Style {
     pub foreground: Color,
     pub padding: Sides<f32>,
     pub radius: f32,
+    /// Width of the line drawn just inside the module's edge, in logical pixels. Zero
+    /// draws none. It is painted over the background rather than added to the box, so it
+    /// never moves the contents and hover can lend it.
+    pub border: f32,
+    /// Absent means the border takes the foreground, so a style that wants the ordinary
+    /// outline says only how wide it is.
+    pub border_color: Option<Color>,
     pub min_width: f32,
     /// Widest the module may draw, in logical pixels. Zero leaves it unbounded.
     pub max_width: f32,
@@ -1500,6 +1509,8 @@ impl Default for Style {
             foreground: Color::rgba(0xcd, 0xd6, 0xf4, 0xff),
             padding: Sides::all(8.0),
             radius: 0.0,
+            border: 0.0,
+            border_color: None,
             min_width: 0.0,
             max_width: 0.0,
             icon: None,
@@ -1540,6 +1551,15 @@ impl Style {
         self.padding.check_distances()?;
         if let Some(v) = over.radius {
             self.radius = v;
+        }
+        if let Some(v) = over.border {
+            if !(v.is_finite() && v >= 0.0) {
+                bail!("border is a width of zero or more, not {v}");
+            }
+            self.border = v;
+        }
+        if let Some(c) = &over.border_color {
+            self.border_color = Some(colors.get(c)?);
         }
         if let Some(v) = over.min_width {
             self.min_width = v;

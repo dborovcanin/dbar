@@ -428,7 +428,7 @@ centre where the eye finds it without looking.
 | [weather.sh](examples/weather.sh)             | a `command` module's program, a page per city            |
 | [sway_calendar.sh](examples/sway_calendar.sh) | three months in a floating window, for the clock's click |
 
-The same fifteen modules arranged six other ways - same readings, same
+The same fifteen modules arranged seven other ways - same readings, same
 intervals, same clicks, a different bar:
 
 |                                                               |                                                         |
@@ -439,6 +439,7 @@ intervals, same clicks, a different bar:
 | [latte-panel.toml](examples/latte-panel.toml)                 | Catppuccin Latte, opaque and light, square with notches |
 | [tokyonight-capsules.toml](examples/tokyonight-capsules.toml) | Tokyo Night, a capsule per reading                      |
 | [rosepine-curves.toml](examples/rosepine-curves.toml)         | Rosé Pine, asymmetric islands, left-facing curves       |
+| [outlined.toml](examples/outlined.toml)                       | Kanagawa, every reading an outlined chip                |
 
 ```sh
 dbar -c examples/islands.toml
@@ -509,6 +510,22 @@ padding = { right = 8 }
 `top` and `bottom` move the icon and wording off the module's middle by half their
 difference, without shrinking its background or click target; equal ones leave the content
 centred. `left` and `right` contribute to its width.
+
+A module can be outlined:
+
+```toml
+[style.tile]
+background = "$surface"
+border = 2              # logical pixels; 0, the default, draws none
+border_color = "$blue"  # defaults to the module's foreground
+radius = 6
+```
+
+The border is drawn just inside the module's edge, over its background, and follows
+its rounded corners. It never changes the module's size or moves its contents, so
+leave room for it in `padding`. That also means hover and state rules can change
+it, for example to show a red outline when the battery is critical. Separators and
+group end caps get no border.
 
 ### Icons
 

@@ -835,6 +835,8 @@ fn module(x: f32, width: f32, background: Color, text: &str, icon: bool) -> Plac
         foreground: INK,
         background,
         radius: 0.0,
+        border: 0.0,
+        border_color: Color::TRANSPARENT,
         action: None,
         name: None,
         alt: None,
@@ -3457,6 +3459,52 @@ foreground = "#ffffff"
             shot(&arriving, scale).data(),
             shot(&settled, scale).data(),
             "combined progress one differs at scale {scale}"
+        );
+    }
+}
+
+/// A border lines the inside of its module: it starts at the module's edge, is a whole
+/// number of device pixels at any scale, and leaves the fill inside it alone.
+#[test]
+fn a_border_lines_the_inside_of_its_module() {
+    const LINE: Color = Color::rgba(0xfb, 0x49, 0x34, 0xff);
+    for scale in [1.0, 1.5, 2.0] {
+        let mut frame = island(1.0);
+        let module = &mut frame.groups[0].modules[0];
+        (module.border, module.border_color) = (1.0, LINE);
+        let (x, width) = (module.x, module.width);
+        let shot = shot(&frame, scale);
+        let at = |px: u32, py: u32| {
+            let pixel = shot.pixels()[py as usize * shot.width() as usize + px as usize];
+            Color::rgba(pixel.red(), pixel.green(), pixel.blue(), pixel.alpha())
+        };
+        let line = (scale.round() as u32).max(1);
+        let (left, right) = ((x * scale) as u32, ((x + width) * scale) as u32);
+        let middle = (10.0 * scale) as u32;
+        assert_eq!(at(left, middle), LINE, "scale {scale}: left edge");
+        assert_eq!(
+            at(left + line - 1, middle),
+            LINE,
+            "scale {scale}: left edge"
+        );
+        assert_eq!(
+            at(left + line, middle),
+            TILE,
+            "scale {scale}: inside the left edge"
+        );
+        assert_eq!(at(right - 1, middle), LINE, "scale {scale}: right edge");
+        assert_eq!(
+            at(right - 1 - line, middle),
+            TILE,
+            "scale {scale}: inside the right edge"
+        );
+        let across = ((x + 30.0) * scale) as u32;
+        assert_eq!(at(across, 0), LINE, "scale {scale}: top edge");
+        assert_eq!(at(across, line), TILE, "scale {scale}: below the top edge");
+        // The island's rounded corner still cuts the border, as it cuts the fill.
+        assert!(
+            at(left, 0).a < 40,
+            "scale {scale}: the border squared off the corner"
         );
     }
 }

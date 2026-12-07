@@ -196,6 +196,8 @@ fn placed() -> PlacedModule {
         foreground: crate::color::Color::TRANSPARENT,
         background: crate::color::Color::TRANSPARENT,
         radius: 0.0,
+        border: 0.0,
+        border_color: crate::color::Color::TRANSPARENT,
         action: None,
         name: Some("weather".to_string()),
         alt: None,

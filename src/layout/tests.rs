@@ -4584,3 +4584,47 @@ padding = 0
         );
     }
 }
+
+/// A border is painted over the module rather than added to it, takes the module's ink when
+/// it is given no colour of its own, and is paint that hover may change like any other.
+#[test]
+fn a_border_takes_the_ink_and_hover_can_change_it() {
+    let config = r##"
+[bar]
+height = 20
+[right]
+groups = ["s"]
+[group.s]
+modules = ["cpu"]
+[module.cpu]
+format = "$text"
+foreground = "#ebdbb2"
+border = 2
+[module.cpu.states.hover]
+hover = true
+border_color = "#fb4934"
+"##;
+    let items = [item("cpu", "42")];
+    let native = Registry::new(&Default::default());
+    let none = Default::default();
+    let inputs = group_inputs(&items, &native, &none);
+    let draw = |config: &str, pointer| {
+        let cfg = Config::parse(config).unwrap();
+        compute(&cfg, &inputs, 400.0, 20.0, &mut Fixed, pointer)
+    };
+    let plain = draw(&config.replace("border = 2\n", ""), None);
+    let frame = draw(config, None);
+    let module = &frame.groups[0].modules[0];
+    assert_eq!(module.border, 2.0);
+    assert_eq!(module.border_color, Color::parse("#ebdbb2").unwrap());
+    assert_eq!(module.width, plain.groups[0].modules[0].width);
+    assert_eq!(module.text_x, plain.groups[0].modules[0].text_x);
+
+    let over = draw(config, Some((module.x + 1.0, module.y + 1.0)));
+    let hovered = &over.groups[0].modules[0];
+    assert_eq!(hovered.border_color, Color::parse("#fb4934").unwrap());
+    assert!(
+        !hovered.same_paint(module),
+        "a border changing colour has to be repainted"
+    );
+}

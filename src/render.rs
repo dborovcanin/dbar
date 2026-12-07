@@ -95,9 +95,18 @@ fn edged_with<R>(
     right: f32,
     draw: impl FnOnce(&Path) -> R,
 ) -> Option<R> {
+    pooled(pool, |pb| push_edged(pb, x, y, w, h, left, right), draw)
+}
+
+/// Build whatever `push` writes from the pool's buffers, and hand them back afterwards.
+fn pooled<R>(
+    pool: &mut PathBuilder,
+    push: impl FnOnce(&mut PathBuilder) -> bool,
+    draw: impl FnOnce(&Path) -> R,
+) -> Option<R> {
     let mut pb = std::mem::replace(pool, PathBuilder::new());
     pb.clear();
-    if !push_edged(&mut pb, x, y, w, h, left, right) {
+    if !push(&mut pb) {
         *pool = pb;
         return None;
     }
@@ -967,6 +976,56 @@ fn fill_edged(
     });
 }
 
+/// Draw a border inside one box, given the way [`fill_edged`] is.
+///
+/// The border is the fill's own outline less the same outline taken in by `width`, so its
+/// outside edge is the fill's edge exactly, whatever a corner or a travelling fold made of
+/// it. A stroke centred on an inset path would round its outside corners by a radius of its
+/// own and leave a sliver of background showing past them.
+#[allow(clippy::too_many_arguments)]
+fn fill_border(
+    pixmap: &mut PixmapMut<'_>,
+    (x, y, w, h): (f32, f32, f32, f32),
+    edges: (f32, f32),
+    width: f32,
+    color: Color,
+    scale: f32,
+    transform: Transform,
+    clip: Option<&Mask>,
+    pool: &mut PathBuilder,
+) {
+    if width <= 0.0 || color.is_transparent() {
+        return;
+    }
+    // A whole number of device pixels, at least one, so a hairline stays a hairline at a
+    // fractional scale instead of being smeared across two half-lit columns.
+    let width = match scale > 0.0 {
+        true => (width * scale).round().max(1.0) / scale,
+        false => width,
+    };
+    let limit = (w / 2.0).min(h / 2.0);
+    let (left, right) = (edges.0.clamp(0.0, limit), edges.1.clamp(0.0, limit));
+    pooled(
+        pool,
+        |pb| {
+            if !push_edged(pb, x, y, w, h, left, right) {
+                return false;
+            }
+            // Nothing left inside a border wider than half the box: it is all border.
+            let inner = (w - 2.0 * width, h - 2.0 * width);
+            let radii = ((left - width).max(0.0), (right - width).max(0.0));
+            push_edged(pb, x + width, y + width, inner.0, inner.1, radii.0, radii.1);
+            true
+        },
+        |path| {
+            let mut paint = Paint::default();
+            paint.set_color(skia_color(color));
+            paint.anti_alias = true;
+            pixmap.fill_path(path, &paint, FillRule::EvenOdd, transform, clip);
+        },
+    );
+}
+
 fn fill_path(
     pixmap: &mut PixmapMut<'_>,
     path: &Path,
@@ -1546,16 +1605,31 @@ fn draw_group(
             true => (module.radius, module.radius),
             false => (ml, mr),
         };
-        fill_edged(
-            pixmap,
+        let (bounds, through) = (
             (mx0, module.y, mx1 - mx0, module.height),
-            (ml, mr),
-            module.background,
-            transform,
             match shaped {
                 true => None,
                 false => clip,
             },
+        );
+        fill_edged(
+            pixmap,
+            bounds,
+            (ml, mr),
+            module.background,
+            transform,
+            through,
+            tools.paths,
+        );
+        fill_border(
+            pixmap,
+            bounds,
+            (ml, mr),
+            module.border,
+            module.border_color,
+            scale,
+            transform,
+            through,
             tools.paths,
         );
         // A wording travel can grow an icon out of a box narrower than the icon itself,
