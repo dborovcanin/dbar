@@ -967,6 +967,19 @@ radius = 12           # defaults to the group's own radius
 Group contents are clipped to the group outline, so square module corners and
 separator overlap never spill past a rounded edge.
 
+A group can be outlined as a whole, the same way a module can:
+
+```toml
+[group.system]
+border = 1            # logical pixels; 0, the default, draws none
+border_color = "$blue"
+```
+
+The line runs just inside the island's outline and over its modules, so a module
+filled out to the edge does not hide it. A group has no foreground to borrow, so
+a border needs `border_color`. It cannot be combined with `ends`, whose caps are
+drawn past the outline, or with groups joined into a ribbon.
+
 A group can also be faded as a whole:
 
 ```toml

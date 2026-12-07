@@ -273,6 +273,10 @@ icon_size = 20             # default: 1.6x the font size
 # whole gap and its shape over the top, so two already-translucent fills would
 # composite where they overlap and leave the shape heavier than the modules it
 # runs between. Reach for it rather than an alpha on `background`.
+#
+# `border` outlines the island just inside its outline, over its modules. A
+# group has no foreground, so a border needs `border_color`. It cannot be used
+# with `ends` or on groups joined by a position's separator.
 # ---------------------------------------------------------------------------
 
 # Workspaces and the focused window come from the compositor rather than the
@@ -283,6 +287,8 @@ modules = ["workspaces", "language"]
 background = "$surface"
 radius = 12
 opacity = 1.0
+border = 0             # default: 0
+# border_color = "$accent"
 padding = 3
 spacing = 3
 

@@ -868,6 +868,8 @@ fn island(opacity: f32) -> Frame {
             height: 20.0,
             background: Color::TRANSPARENT,
             opacity,
+            border: 0.0,
+            border_color: Color::TRANSPARENT,
             edges: Edges {
                 left: EdgeShape::Round,
                 right: EdgeShape::Round,
@@ -3505,6 +3507,57 @@ fn a_border_lines_the_inside_of_its_module() {
         assert!(
             at(left, 0).a < 40,
             "scale {scale}: the border squared off the corner"
+        );
+    }
+}
+
+/// An island's border is drawn over its modules: the first and last fill out to the
+/// island's edge, and the line still runs along that edge and round its corners.
+#[test]
+fn a_group_border_lines_the_island_over_its_modules() {
+    const LINE: Color = Color::rgba(0xfb, 0x49, 0x34, 0xff);
+    for scale in [1.0, 1.5, 2.0] {
+        let mut frame = island(1.0);
+        let group = &mut frame.groups[0];
+        (group.border, group.border_color) = (1.0, LINE);
+        let (x, width) = (group.x, group.width);
+        let shot = shot(&frame, scale);
+        let at = |px: u32, py: u32| {
+            let pixel = shot.pixels()[py as usize * shot.width() as usize + px as usize];
+            Color::rgba(pixel.red(), pixel.green(), pixel.blue(), pixel.alpha())
+        };
+        let line = (scale.round() as u32).max(1);
+        let (left, right) = ((x * scale) as u32, ((x + width) * scale) as u32);
+        let middle = (10.0 * scale) as u32;
+        assert_eq!(
+            at(left, middle),
+            LINE,
+            "scale {scale}: over the first module"
+        );
+        assert_eq!(
+            at(left + line, middle),
+            TILE,
+            "scale {scale}: inside the line"
+        );
+        assert_eq!(
+            at(right - 1, middle),
+            LINE,
+            "scale {scale}: over the last module"
+        );
+        assert_eq!(
+            at(right - 1 - line, middle),
+            TILE_ALT,
+            "scale {scale}: inside it"
+        );
+        let bottom = (20.0 * scale) as u32 - 1;
+        assert_eq!(
+            at(((x + 30.0) * scale) as u32, bottom),
+            LINE,
+            "scale {scale}: bottom"
+        );
+        assert!(
+            at(left, 0).a < 40,
+            "scale {scale}: the line squared off the corner"
         );
     }
 }

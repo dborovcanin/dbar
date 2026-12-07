@@ -375,6 +375,9 @@ pub struct PlacedGroup {
     pub background: Color,
     /// How much of the finished island reaches the screen, 0.0 to 1.0.
     pub opacity: f32,
+    /// Width of the line drawn just inside the island's outline, zero for none.
+    pub border: f32,
+    pub border_color: Color,
     pub edges: Edges,
     /// Where the island's contents stop, for one holding more than it shows.
     ///
@@ -594,6 +597,8 @@ impl SamePaint for PlacedGroup {
             && self.height == other.height
             && self.background == other.background
             && self.opacity == other.opacity
+            && self.border == other.border
+            && self.border_color == other.border_color
             && self.edges == other.edges
             && self.content_right == other.content_right
             && self.text_right == other.text_right
@@ -753,6 +758,8 @@ struct SizedGroup {
     /// groups after it are measured against one budget from end to end of the travel.
     reserve: f32,
     background: Color,
+    border: f32,
+    border_color: Color,
     opacity: f32,
     edges: Edges,
     /// Vertical padding is settled: wording travel changes width, not height.
@@ -1967,6 +1974,8 @@ fn finish_group(
         leading: None,
         background: group.background,
         opacity: group.opacity,
+        border: group.border,
+        border_color: group.border_color,
         edges: group.edges,
         padding: group.padding,
         horizontal_padding,
@@ -2366,6 +2375,8 @@ fn place(
         height,
         background: sized.background,
         opacity: sized.opacity,
+        border: sized.border,
+        border_color: sized.border_color,
         edges: sized.edges,
         content_right,
         text_right: content_right.map(|right| right - sized.text_inset),
@@ -2656,6 +2667,8 @@ pub fn fault(
             height,
             background: Color::TRANSPARENT,
             opacity: 1.0,
+            border: 0.0,
+            border_color: Color::TRANSPARENT,
             edges: Edges {
                 left: EdgeShape::None,
                 right: EdgeShape::None,

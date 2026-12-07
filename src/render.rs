@@ -1671,6 +1671,20 @@ fn draw_group(
             wording,
         );
     }
+
+    // Last, so a module filled out to the island's edge cannot cover it. It lies inside
+    // the outline by construction and needs no mask to stay there.
+    fill_border(
+        pixmap,
+        (group.x, group.y, group.width, group.height),
+        (rl, rr),
+        group.border,
+        group.border_color,
+        scale,
+        transform,
+        None,
+        tools.paths,
+    );
 }
 
 /// Whether anything inside `group` could paint past a rounded edge.

@@ -610,6 +610,9 @@ struct RawGroup {
     #[serde(default)]
     radius: f32,
     #[serde(default)]
+    border: f32,
+    border_color: Option<String>,
+    #[serde(default)]
     padding: f32,
     #[serde(default)]
     spacing: f32,
@@ -1110,6 +1113,9 @@ pub struct Group {
     /// the whole gap and its shape over the top, and two translucent fills composite where
     /// they overlap, which leaves the shape heavier than the modules it runs between.
     pub opacity: f32,
+    /// Width of the line drawn just inside the island's outline, zero for none.
+    pub border: f32,
+    pub border_color: Color,
     pub padding: f32,
     pub spacing: f32,
     pub separator: Separator,
@@ -2079,9 +2085,11 @@ impl Config {
                     .ok_or_else(|| anyhow!("group {group_name:?} is used but not defined"))?;
                 let group = resolve_group(group_name, raw_group, &raw, &palette, &styles, &base)?;
                 check_vertical_padding(&group, &bar)?;
-                if slot.separator.is_some() && (group.opacity != 1.0 || group.padding != 0.0) {
+                if slot.separator.is_some()
+                    && (group.opacity != 1.0 || group.padding != 0.0 || group.border != 0.0)
+                {
                     bail!(
-                        "[{name}.separator] joins group {group_name:?}, which must have opacity = 1 and padding = 0"
+                        "[{name}.separator] joins group {group_name:?}, which must have opacity = 1, padding = 0 and no border"
                     );
                 }
                 slot.groups.push(group);
@@ -3286,6 +3294,24 @@ fn resolve_group(
     if !(0.0..=1.0).contains(&opacity) {
         bail!("in [group.{name}]: opacity is {opacity}, but it has to be between 0.0 and 1.0");
     }
+    let border = raw_group.border;
+    if !(border.is_finite() && border >= 0.0) {
+        bail!("in [group.{name}]: border is a width of zero or more, not {border}");
+    }
+    // A module's border defaults to its ink. A group has none, and guessing one would draw
+    // a line in a colour nothing in the config named.
+    let border_color = match (&raw_group.border_color, border > 0.0) {
+        (Some(c), _) => palette
+            .get(c)
+            .with_context(|| format!("in [group.{name}]"))?,
+        (None, false) => Color::TRANSPARENT,
+        (None, true) => bail!("in [group.{name}]: border = {border} needs a border_color"),
+    };
+    // The border follows the island's outline, and an end cap is drawn as a shape of its
+    // own beside the modules: a line along the outline would cut straight across it.
+    if border > 0.0 && (!ends.left.is_none() || !ends.right.is_none()) {
+        bail!("in [group.{name}]: a border cannot follow a group with [group.{name}.ends]");
+    }
 
     Ok(Group {
         name: name.to_string(),
@@ -3297,6 +3323,8 @@ fn resolve_group(
             None => Color::TRANSPARENT,
         },
         opacity,
+        border,
+        border_color,
         padding: raw_group.padding,
         spacing: raw_group.spacing,
         separator,

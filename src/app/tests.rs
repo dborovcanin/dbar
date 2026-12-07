@@ -454,6 +454,8 @@ fn group_button_precedes_every_child_gesture_and_forwarded_action() {
                     height: 16.0,
                     background: crate::color::Color::TRANSPARENT,
                     opacity: 1.0,
+                    border: 0.0,
+                    border_color: crate::color::Color::TRANSPARENT,
                     edges: crate::geometry::Edges {
                         left: crate::config::EdgeShape::Round,
                         right: crate::config::EdgeShape::Round,

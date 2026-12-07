@@ -1383,6 +1383,40 @@ fn a_border_that_cannot_be_drawn_is_rejected_by_name() {
 }
 
 #[test]
+fn a_group_border_that_cannot_be_drawn_is_rejected_by_name() {
+    let config = |group: &str| {
+        format!(
+            "[right]\ngroups = [\"g\"]\n[group.g]\nmodules = [\"m\"]\n{group}\n\
+             [module.m]\nsource = \"cpu\"\n"
+        )
+    };
+    for (group, message) in [
+        (
+            "border = -1",
+            "[group.g]: border is a width of zero or more",
+        ),
+        ("border = nan", "zero or more"),
+        ("border = 2", "[group.g]: border = 2 needs a border_color"),
+        ("border = 1\nborder_color = \"$nope\"", "[group.g]"),
+        (
+            "border = 1\nborder_color = \"#ffffff\"\nends = { left = \"chevron\" }",
+            "[group.g]: a border cannot follow a group with [group.g.ends]",
+        ),
+    ] {
+        let error = format!("{:#}", Config::parse(&config(group)).unwrap_err());
+        assert!(error.contains(message), "{group:?} gave {error}");
+    }
+    let cfg = Config::parse(&config("border = 2\nborder_color = \"#ff0000\"")).unwrap();
+    let group = &cfg.positions[2].groups[0];
+    assert_eq!(
+        (group.border, group.border_color),
+        (2.0, Color::rgba(0xff, 0, 0, 0xff))
+    );
+    // A colour with no width is a border waiting for a state that never comes, not an error.
+    Config::parse(&config("border_color = \"#ff0000\"")).expect("no border at all");
+}
+
+#[test]
 fn a_bar_width_that_cannot_be_drawn_is_rejected() {
     for written in ["0", "-40", "\"0%\"", "\"150%\"", "\"1200px\"", "\"60\""] {
         let e = Config::parse(&format!("[bar]\nwidth = {written}\n")).expect_err(written);
@@ -1707,7 +1741,11 @@ source = "cpu"
     let cfg = Config::parse(&config(joined, "")).unwrap();
     assert_eq!(cfg.positions[2].separator.unwrap().width, 6.0);
     assert!(cfg.positions[..2].iter().all(|p| p.separator.is_none()));
-    for group in ["opacity = 0.5", "padding = 3"] {
+    for group in [
+        "opacity = 0.5",
+        "padding = 3",
+        "border = 1\nborder_color = '#ffffff'",
+    ] {
         let error = Config::parse(&config(joined, group))
             .unwrap_err()
             .to_string();
