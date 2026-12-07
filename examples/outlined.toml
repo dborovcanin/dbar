@@ -1,16 +1,19 @@
 # Kanagawa, outlined.
 #
-# Every reading is a chip drawn by its border rather than its fill. The chips sit
-# on a transparent bar in loose runs, and each run is a group with no ground of its
-# own, so the spacing between chips is the only thing that groups them.
+# Borders instead of fills, at two levels. Most readings are chips, each outlined
+# by its module's own border, sitting in loose runs on a transparent bar: those
+# groups have no ground, so spacing is the only thing that groups them. The
+# workspaces and the system readings are islands instead, outlined by their
+# group's border, with the modules inside drawing no line of their own until a
+# state gives them one.
 #
 # Run: dbar -c examples/outlined.toml
 #
 # A border takes the module's foreground unless it names a colour, so a reading
 # outlined in its own ink says only `border = 1`. States restyle the outline the
-# way other examples restyle the fill: a busy cpu turns its text and its edge
-# yellow and thickens it, and hovering a chip brightens its edge. The border is
-# painted inside the module, so none of that moves anything on the bar.
+# way other examples restyle the fill: a busy cpu turns its text yellow and gains
+# a thick yellow edge inside its island, and hovering a chip brightens its edge.
+# Borders are painted inside the box, so none of that moves anything on the bar.
 #
 # Same modules, readings, refresh intervals and controls as gruvbox-islands.toml.
 # Weather and the calendar click run the scripts beside this file. The weather
@@ -65,15 +68,15 @@ padding = 7
 radius = 8
 icon_gap = 3
 
-# No `border_color`: the outline is the foreground, whatever that is.
+# Readings inside an outlined island: the island draws the line, so these draw
+# none and take the island's ground.
 [style.cool]
-background = "$surface"
 foreground = "$secondary"
-border = 1
 padding = 7
 radius = 8
 icon_gap = 3
 
+# No `border_color`: the outline is the foreground, whatever that is.
 [style.blue]
 background = "$surface"
 foreground = "$accent"
@@ -101,8 +104,6 @@ icon_gap = 3
 
 [style.dim]
 foreground = "$subtext"
-border = 1
-border_color = "$raised"
 padding = 7
 radius = 8
 
@@ -127,8 +128,10 @@ radius = 8
 background = "$raised"
 border_color = "$text"
 
-# Groups have no background, so each chip stands alone; `spacing` keeps the
-# chips of one run close and the bar's `gap` keeps runs apart.
+# Most groups have no background, so each chip stands alone; `spacing` keeps the
+# chips of one run close and the bar's `gap` keeps runs apart. The two islands
+# have a ground and a border of their own. A group has no foreground, so its
+# border always names a colour.
 
 [group.info]
 modules = ["clock", "weather", "title"]
@@ -136,7 +139,12 @@ spacing = 5
 
 [group.desktop]
 modules = ["workspaces"]
-spacing = 4
+background = "$surface"
+border = 1
+border_color = "$line"
+radius = 11
+padding = 3
+spacing = 3
 
 [group.mode]
 modules = ["mode"]
@@ -146,7 +154,12 @@ modules = ["media"]
 
 [group.system]
 modules = ["cpu", "memory", "temperature"]
-spacing = 5
+background = "$surface"
+border = 1
+border_color = "$line"
+radius = 11
+padding = 3
+spacing = 0
 
 [group.connection]
 modules = ["language", "network"]
