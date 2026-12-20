@@ -383,6 +383,67 @@ fn read_until(stdout: &mut std::process::ChildStdout, deadline: Instant) -> std:
     }
 }
 
+/// A descendant can keep stdout open after the command exits, so the stream also
+/// watches the command's pidfd and ends when the command does. Without pidfds it
+/// reads stdout alone, as before.
+struct StreamOutput {
+    stdout: std::process::ChildStdout,
+    pid: u32,
+    pidfd: Option<std::os::fd::OwnedFd>,
+    exited: bool,
+}
+
+impl StreamOutput {
+    fn new(stdout: std::process::ChildStdout, child: &Child) -> Self {
+        use std::os::fd::{FromRawFd, OwnedFd};
+        // SAFETY: pidfd_open takes a PID and zero flags, and a non-negative result
+        // is a new descriptor owned by nobody else.
+        let fd = unsafe { libc::syscall(libc::SYS_pidfd_open, child.id(), 0u32) };
+        let pidfd = (fd >= 0).then(|| unsafe { OwnedFd::from_raw_fd(fd as i32) });
+        Self {
+            stdout,
+            pid: child.id(),
+            pidfd,
+            exited: false,
+        }
+    }
+}
+
+impl std::io::Read for StreamOutput {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        use std::os::fd::AsRawFd;
+        let Some(pidfd) = &self.pidfd else {
+            return self.stdout.read(buf);
+        };
+        let watch = |fd| libc::pollfd {
+            fd,
+            events: libc::POLLIN,
+            revents: 0,
+        };
+        let mut fds = [watch(self.stdout.as_raw_fd()), watch(pidfd.as_raw_fd())];
+        loop {
+            let timeout = if self.exited { 0 } else { -1 };
+            // SAFETY: both entries live for the call.
+            if unsafe { libc::poll(fds.as_mut_ptr(), 2, timeout) } < 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if !self.exited && fds[1].revents != 0 {
+                self.exited = true;
+                // The leader is unreaped, so its group id is still its own. Stop
+                // inherited writers, then drain what they already wrote.
+                crate::proc::stop(self.pid, libc::SIGKILL);
+                continue;
+            }
+            if fds[0].revents != 0 {
+                return self.stdout.read(buf);
+            }
+            if self.exited {
+                return Ok(0);
+            }
+        }
+    }
+}
+
 /// Run the command until it stops, sending a reading per line.
 fn run_once(
     program: &str,
@@ -396,6 +457,7 @@ fn run_once(
         .with_context(|| format!("spawning {program}"))?;
 
     let stdout = child.stdout.take().context("stdout was piped")?;
+    let stdout = StreamOutput::new(stdout, &child);
     for line in crate::lines::capped(BufReader::new(stdout)) {
         let line = match line {
             Ok(line) => line,
@@ -631,7 +693,12 @@ mod tests {
     #[test]
     fn stream_eof_is_a_failure_even_after_a_good_reading() {
         let _alone = crate::proc::alone();
-        for script in ["echo ONLINE; exit 7", "exit 0", "exec 1>&-; sleep 30"] {
+        for script in [
+            "echo ONLINE; exit 7",
+            "echo ONLINE; sleep 8 & exit 7",
+            "exit 0",
+            "exec 1>&-; sleep 30",
+        ] {
             let (sender, _receiver) = calloop::channel::sync_channel(2);
             let start = std::time::Instant::now();
             let err = super::run_once("sh", &["-c".into(), script.into()], super::PLAIN, &sender)
