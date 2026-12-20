@@ -156,10 +156,8 @@ pub fn stop_all() {
     // and the telling.
     STOPPING.store(true, Ordering::Release);
     let mut any = false;
-    let mut claimed = [0; AT_ONCE];
-    for (slot, held) in GROUPS.iter().zip(&mut claimed) {
-        let pid = slot.swap(0, Ordering::AcqRel);
-        *held = pid;
+    for slot in &GROUPS {
+        let pid = claim(slot);
         if pid > 0 {
             signal_group(pid, libc::SIGTERM);
             any = true;
@@ -171,16 +169,23 @@ pub fn stop_all() {
     // Asking is not telling. A program that traps the signal, or ignores it, is still
     // there afterwards - and the bar is about to stop being the thing that could notice.
     pause(GRACE);
-    for pid in claimed {
-        signal_group(pid, libc::SIGKILL);
-    }
-    // Catch programs started during the grace period.
+    // Claimed slots, and anything started during the grace period.
     for slot in &GROUPS {
-        let pid = slot.swap(0, Ordering::AcqRel);
-        if pid > 0 {
-            signal_group(pid, libc::SIGKILL);
-        }
+        signal_group(slot.swap(0, Ordering::AcqRel).abs(), libc::SIGKILL);
     }
+}
+
+/// Take a slot for shutdown and return its PID.
+///
+/// The PID stays in the slot, negated, rather than being cleared: its holder can no
+/// longer release it and reap the leader, and a second signal arriving during the grace
+/// period still finds every PID for its own final SIGKILL.
+fn claim(slot: &AtomicI32) -> i32 {
+    slot.fetch_update(Ordering::AcqRel, Ordering::Acquire, |pid| {
+        (pid > 0).then_some(-pid)
+    })
+    .unwrap_or_else(|pid| pid)
+    .abs()
 }
 
 /// Arrange for the running programs to be stopped when the bar is signalled.
@@ -279,16 +284,13 @@ mod tests {
     }
 
     #[test]
-    fn shutdown_owns_the_leader_even_if_the_slot_is_reused() {
+    fn a_claimed_slot_stays_found_and_cannot_be_released() {
         let _alone = alone();
-        let mut first = super::list(101);
-        assert_eq!(
-            super::GROUPS[0].swap(0, std::sync::atomic::Ordering::AcqRel),
-            101
-        );
-        let mut second = super::list(102);
-        assert!(!first.release());
-        assert!(second.release());
+        let mut listed = super::list(101);
+        assert_eq!(super::claim(&super::GROUPS[0]), 101);
+        // A nested shutdown, from a second signal, still finds it.
+        assert_eq!(super::claim(&super::GROUPS[0]), 101);
+        assert!(!listed.release());
     }
 
     #[test]
