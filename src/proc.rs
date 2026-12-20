@@ -181,11 +181,14 @@ pub fn stop_all() {
 /// longer release it and reap the leader, and a second signal arriving during the grace
 /// period still finds every PID for its own final SIGKILL.
 fn claim(slot: &AtomicI32) -> i32 {
-    slot.fetch_update(Ordering::AcqRel, Ordering::Acquire, |pid| {
-        (pid > 0).then_some(-pid)
-    })
-    .unwrap_or_else(|pid| pid)
-    .abs()
+    let mut pid = slot.load(Ordering::Acquire);
+    while pid > 0 {
+        match slot.compare_exchange_weak(pid, -pid, Ordering::AcqRel, Ordering::Acquire) {
+            Ok(_) => break,
+            Err(now) => pid = now,
+        }
+    }
+    pid.abs()
 }
 
 /// Arrange for the running programs to be stopped when the bar is signalled.
