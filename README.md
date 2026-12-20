@@ -325,6 +325,10 @@ creates the release, and attaches the binary and its SHA-256 checksum. Nothing
 is built or uploaded from a maintainer's machine, and a failed run is re-run
 from the Actions tab rather than re-tagged.
 
+Tags with a prerelease suffix such as `-rc.1` create a GitHub prerelease and
+skip the AUR. For stable tags, the AUR job updates both packages after the
+release assets are available so it can compute their checksums.
+
 `make release-bundle` builds the same binary and checksum locally, under
 `target/release-assets`, without tagging or publishing anything.
 

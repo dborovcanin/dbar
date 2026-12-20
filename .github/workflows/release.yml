@@ -81,6 +81,7 @@ jobs:
         with:
           files: dbar-linux-x86_64*
           generate_release_notes: true
+          prerelease: ${{ contains(github.ref_name, '-') }}
 
   # The AUR packages point at the release by checksum, so this cannot run until
   # the assets are downloadable: `dbar` needs the tag archive and `dbar-bin`
@@ -89,6 +90,8 @@ jobs:
   # Skipped entirely when AUR_SSH_PRIVATE_KEY is not configured, so a fork that
   # tags a release publishes to GitHub and stops there.
   aur:
+    # Cargo prerelease versions contain a hyphen, which Arch rejects in pkgver.
+    if: ${{ !contains(github.ref_name, '-') }}
     needs: release
     runs-on: ubuntu-latest
     container: archlinux:base-devel

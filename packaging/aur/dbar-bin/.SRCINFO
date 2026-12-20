@@ -1,6 +1,6 @@
 pkgbase = dbar-bin
-	pkgdesc = A small, event-driven Wayland status bar for Sway and SwayFX (prebuilt)
-	pkgver = 0.6.0
+	pkgdesc = A small, event-driven Wayland status bar for Sway, SwayFX, niri and Hyprland (prebuilt)
+	pkgver = 0.9.5
 	pkgrel = 2
 	url = https://github.com/dborovcanin/dbar
 	arch = x86_64
@@ -12,14 +12,16 @@ pkgbase = dbar-bin
 	optdepends = noto-fonts-emoji: colour emoji in window titles and track names
 	optdepends = noto-fonts-cjk: Chinese, Japanese and Korean window titles
 	optdepends = ttf-nerd-fonts-symbols: Nerd Font glyphs in workspace names
-	optdepends = sway: the compositor dbar reads workspaces and window titles from
-	provides = dbar=0.6.0
+	optdepends = sway: one of the compositors dbar reads workspaces and window titles from
+	optdepends = niri: one of the compositors dbar reads workspaces and window titles from
+	optdepends = hyprland: one of the compositors dbar reads workspaces and window titles from
+	provides = dbar=0.9.5
 	conflicts = dbar
 	conflicts = dbar-git
 	options = !strip
 	options = !debug
-	source = dbar-0.6.0-linux-x86_64::https://github.com/dborovcanin/dbar/releases/download/v0.6.0/dbar-linux-x86_64
-	source = dbar-0.6.0.tar.gz::https://github.com/dborovcanin/dbar/archive/refs/tags/v0.6.0.tar.gz
+	source = dbar-0.9.5-linux-x86_64::https://github.com/dborovcanin/dbar/releases/download/v0.9.5/dbar-linux-x86_64
+	source = dbar-0.9.5.tar.gz::https://github.com/dborovcanin/dbar/archive/refs/tags/v0.9.5.tar.gz
 	sha256sums = 54ba04249ea6edcd5d3463e8d80eb92e752b7650288780b07497aacc19b9aa49
 	sha256sums = 8645398ba8ae209a77d6c89dbf7a71791997fd36a2567d299a584a85fb24be0f
 
