@@ -1,10 +1,19 @@
 CARGO ?= cargo
 BIN   := dbar
 # Where `install` puts the binary: $(PREFIX)/bin/dbar, so /usr/bin/dbar.
-# Writing there needs root, hence `sudo make install`. Override PREFIX for a
-# home install (PREFIX=$$HOME/.local), and DESTDIR to stage into a package root.
+# Override PREFIX for a home install (PREFIX=$$HOME/.local), and DESTDIR to
+# stage into a package root.
 PREFIX ?= /usr
 DESTDIR ?=
+BINDIR := $(DESTDIR)$(PREFIX)/bin
+
+# cargo is usually a rustup shim, and root has no toolchain of its own, so the
+# build always runs as the person who invoked make - also under `sudo make
+# install` - which also keeps target/ free of root-owned files. Only the copy
+# is privileged, and sudo is asked for only when the destination is not
+# writable as things stand.
+AS_USER := $(if $(and $(SUDO_USER),$(filter 0,$(shell id -u))),sudo -u $(SUDO_USER) -H,)
+SUDO ?= $(shell d='$(BINDIR)'; while [ ! -e "$$d" ]; do d=$$(dirname "$$d"); done; [ -w "$$d" ] || echo sudo)
 
 VERSION := $(shell sed -n 's/^version *= *"\([^"]*\)"/\1/p' Cargo.toml | head -n 1)
 
@@ -48,11 +57,12 @@ fmt:
 clippy:
 	$(CARGO) clippy --all-targets -- -D warnings
 
-install: prod
-	install -Dm755 target/release/$(BIN) $(DESTDIR)$(PREFIX)/bin/$(BIN)
+install:
+	$(AS_USER) $(MAKE) prod
+	$(SUDO) install -Dm755 target/release/$(BIN) $(BINDIR)/$(BIN)
 
 uninstall:
-	rm -f $(DESTDIR)$(PREFIX)/bin/$(BIN)
+	$(SUDO) rm -f $(BINDIR)/$(BIN)
 
 clean:
 	$(CARGO) clean

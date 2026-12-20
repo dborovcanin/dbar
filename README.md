@@ -71,7 +71,7 @@ Or build it from source:
 git clone https://github.com/dborovcanin/dbar && cd dbar
 make prod                                          # optimized build
 ./target/release/dbar -c examples/gruvbox-islands.toml    # try one of the example bars
-sudo make install                                  # keep it: /usr/bin/dbar
+make install                                       # keep it: /usr/bin/dbar
 ```
 
 ### What it needs
@@ -123,9 +123,9 @@ exec-once = dbar
 ```
 
 `dbar` with no arguments reads `~/.config/dbar/config.toml`, and falls back to
-a built-in default if there is none. `sudo make install` puts the binary in
-`/usr/bin`; `PREFIX=` moves it, so `make install PREFIX=$HOME/.local` needs no
-root at all.
+a built-in default if there is none. `make install` builds the release binary
+as you and puts it in `/usr/bin`, asking sudo only for that copy; `PREFIX=`
+moves it, so `make install PREFIX=$HOME/.local` needs no root at all.
 
 ## What works
 
@@ -312,8 +312,8 @@ decisions are most of the difference in the tables above.
 ```sh
 make               # debug build, fast
 make prod          # optimized build
-sudo make install  # installs /usr/bin/dbar (override with PREFIX=)
-sudo make uninstall
+make install       # release build, installs /usr/bin/dbar (override with PREFIX=)
+make uninstall
 ```
 
 Releases are made by pushing a tag. `make release` checks that `main` is clean
