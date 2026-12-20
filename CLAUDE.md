@@ -39,8 +39,9 @@ in either as a bug.
 - Dependencies are weight. Each one needs a reason that could not be met in a hundred lines.
   Current deps and why: `tiny-skia` (rasteriser), `cosmic-text` (shaping and fallback),
   `smithay-client-toolkit`/`wayland-client`/`calloop` (Wayland and the event loop), `serde`
-  and `toml` (config), `serde_json` (the i3bar protocol), `jiff` (local time, which needs a
-  tz database), `resvg` (icon themes ship their artwork as SVG, and a tray draws whatever an
+  and `toml` (config), `serde_json` (the i3bar protocol), `smol_str` (field names that are
+  inline or shared; cosmic-text links it anyway), `jiff` (local time, which needs a tz
+  database), `resvg` (icon themes ship their artwork as SVG, and a tray draws whatever an
   application points at; text and raster images are turned off), `signal-hook` and `libc`
   (realtime signals, child-exit notifications and low-level Unix I/O), `anyhow`, `log`,
   `env_logger`. `resvg` and `tiny-skia` are version-aligned on purpose: a mismatch links two

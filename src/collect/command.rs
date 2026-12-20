@@ -269,7 +269,6 @@ fn run_to_end(program: &str, args: &[String], timeout: Duration) -> Result<Strin
     // Listed for as long as it runs, so a bar that is stopped stops it too.
     let (mut child, _listed) = crate::proc::spawn(&mut configured(program, args))
         .with_context(|| format!("spawning {program}"))?;
-    let group = child.id();
     let mut stdout = child.stdout.take().context("stdout was piped")?;
 
     // One deadline for the whole run, not one for the reading. A command that closes its
@@ -292,18 +291,17 @@ fn run_to_end(program: &str, args: &[String], timeout: Duration) -> Result<Strin
             _ => anyhow::bail!("{program} had not answered after {timeout:?} and was stopped"),
         }
     };
-    let Some(status) = wait_until(&mut child, deadline).context("waiting for the command")? else {
+    if !exited_by(&child, deadline).context("waiting for the command")? {
         reap(&mut child);
         anyhow::bail!("{program} had said everything but had not exited after {timeout:?}");
-    };
+    }
     // The run is over, and so is whatever it left running. A command that forks and
     // returns - `something &`, a pipeline whose head exits first - would otherwise leave
     // that behind at every interval, orphaned into a group nothing is watching any more,
     // and a bar stopping later has no way left to find it.
-    //
-    // The leader has been waited on, but its id is the group's, and the kernel keeps a
-    // group id while the group has members: this reaches what is left, or nothing.
-    crate::proc::stop(group, libc::SIGKILL);
+    let Some(status) = finish(&mut child) else {
+        anyhow::bail!("{program} was stopped with the bar");
+    };
     if !status.success() {
         anyhow::bail!("{program} exited with {status}");
     }
@@ -421,13 +419,56 @@ fn run_once(
     }
     // EOF ends a stream even on a clean exit. Give the leader a moment to
     // report its status, but never wait indefinitely on a closed stdout.
-    let group = child.id();
-    if let Ok(Some(status)) = wait_until(&mut child, Instant::now() + Duration::from_millis(50)) {
-        crate::proc::stop(group, libc::SIGKILL);
+    if let Ok(true) = exited_by(&child, Instant::now() + Duration::from_millis(50))
+        && let Some(status) = finish(&mut child)
+    {
         anyhow::bail!("stream ended with {status}");
     }
     reap(&mut child);
     anyhow::bail!("stream closed its output")
+}
+
+/// Whether `child` has exited by `deadline`, left unreaped so its process group
+/// can still be signalled safely.
+fn exited_by(child: &Child, deadline: Instant) -> std::io::Result<bool> {
+    const STEP: Duration = Duration::from_millis(5);
+    loop {
+        // SAFETY: `info` is a valid, zeroed siginfo_t, and WNOWAIT leaves the
+        // child for `Child::wait` to collect.
+        let mut info: libc::siginfo_t = unsafe { std::mem::zeroed() };
+        let rc = unsafe {
+            libc::waitid(
+                libc::P_PID,
+                child.id(),
+                &mut info,
+                libc::WEXITED | libc::WNOHANG | libc::WNOWAIT,
+            )
+        };
+        if rc != 0 {
+            return Err(std::io::Error::last_os_error());
+        }
+        if unsafe { info.si_pid() } != 0 {
+            return Ok(true);
+        }
+        let left = deadline.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Ok(false);
+        }
+        std::thread::sleep(STEP.min(left));
+    }
+}
+
+/// Stop what an exited leader left in its group, then collect the leader.
+///
+/// The leader must still be unreaped: its id is the group's, and reaping it first
+/// lets an emptied group's id go to another process before the signal lands.
+fn finish(child: &mut Child) -> Option<ExitStatus> {
+    crate::proc::stop(child.id(), libc::SIGKILL);
+    // As in `reap`: while the bar stops, `stop_all` still signals this id.
+    if crate::proc::stopping() {
+        return None;
+    }
+    child.wait().ok()
 }
 
 /// A command set up the way both ways of running one need it.
@@ -444,26 +485,6 @@ fn configured(program: &str, args: &[String]) -> Command {
         // rather than disappearing.
         .stderr(Stdio::inherit());
     command
-}
-
-/// Stop waiting on a command that has closed its output.
-/// Wait for a command to exit, giving up at `deadline`.
-///
-/// `Child::wait` has no deadline of its own, so the wait is done in short steps: a command
-/// that has closed its output has usually already exited, and the step is small enough
-/// that the ordinary case costs one poll and long enough that a stuck one is not spun on.
-fn wait_until(child: &mut Child, deadline: Instant) -> std::io::Result<Option<ExitStatus>> {
-    const STEP: Duration = Duration::from_millis(5);
-    loop {
-        if let Some(status) = child.try_wait()? {
-            return Ok(Some(status));
-        }
-        let left = deadline.saturating_duration_since(Instant::now());
-        if left.is_zero() {
-            return Ok(None);
-        }
-        std::thread::sleep(STEP.min(left));
-    }
 }
 
 /// Stop a command and everything it started, and collect what is left.
