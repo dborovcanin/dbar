@@ -327,6 +327,11 @@ enum Ended {
     Flooded,
 }
 
+// poll takes whole milliseconds. A positive remainder must still wait.
+fn poll_millis(left: Duration) -> i32 {
+    left.as_nanos().div_ceil(1_000_000).min(i32::MAX as u128) as i32
+}
+
 /// Read everything a command writes, giving up at `deadline`.
 ///
 /// The descriptor is waited on rather than read straight through, so a command that says
@@ -355,8 +360,7 @@ fn read_until(stdout: &mut std::process::ChildStdout, deadline: Instant) -> std:
         };
         // SAFETY: one descriptor owned by the caller for the length of this call, and a
         // count that matches.
-        let ready =
-            unsafe { libc::poll(&mut poll, 1, left.as_millis().min(i32::MAX as u128) as i32) };
+        let ready = unsafe { libc::poll(&mut poll, 1, poll_millis(left)) };
         if ready < 0 {
             let error = std::io::Error::last_os_error();
             if error.kind() == std::io::ErrorKind::Interrupted {
@@ -365,7 +369,8 @@ fn read_until(stdout: &mut std::process::ChildStdout, deadline: Instant) -> std:
             return Err(error);
         }
         if ready == 0 {
-            return Ok(Ended::Overran);
+            // Check the original deadline again, including after a capped wait.
+            continue;
         }
         let read = stdout.read(&mut buffer)?;
         if read == 0 {
@@ -614,6 +619,14 @@ fn state_of(word: &str) -> Option<State> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn poll_wait_rounds_up_and_caps_long_deadlines() {
+        assert_eq!(poll_millis(Duration::from_nanos(1)), 1);
+        assert_eq!(poll_millis(Duration::from_millis(1)), 1);
+        assert_eq!(poll_millis(Duration::from_micros(1001)), 2);
+        assert_eq!(poll_millis(Duration::MAX), i32::MAX);
+    }
+
     #[test]
     fn stream_eof_is_a_failure_even_after_a_good_reading() {
         let _alone = crate::proc::alone();
