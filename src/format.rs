@@ -451,9 +451,18 @@ impl<'a> Parser<'a> {
 }
 
 fn build_func(name: &str, args: &[(String, String)]) -> Result<Func> {
-    let number = |v: &str, what: &str| -> Result<usize> {
-        v.parse::<usize>()
-            .map_err(|_| anyhow!("{what} in .{name}() wants a whole number, not {v:?}"))
+    // Precision and padding grow the output, so they are bounded. A truncation
+    // limit only shortens it and takes `usize::MAX`.
+    const MAX_DECIMALS: usize = 16;
+    const MAX_WIDTH: usize = 4096;
+    let number = |v: &str, what: &str, limit: usize| -> Result<usize> {
+        let n = v
+            .parse::<usize>()
+            .map_err(|_| anyhow!("{what} in .{name}() wants a whole number, not {v:?}"))?;
+        if n > limit {
+            bail!("{what} in .{name}() must be at most {limit}, got {n}");
+        }
+        Ok(n)
     };
 
     match name {
@@ -461,8 +470,8 @@ fn build_func(name: &str, args: &[(String, String)]) -> Result<Func> {
             let mut out = NumArgs::default();
             for (key, value) in args {
                 match key.as_str() {
-                    "d" => out.decimals = Some(number(value, "d")?),
-                    "w" => out.width = number(value, "w")?,
+                    "d" => out.decimals = Some(number(value, "d", MAX_DECIMALS)?),
+                    "w" => out.width = number(value, "w", MAX_WIDTH)?,
                     "scale" => {
                         out.scale = Some(match value.as_str() {
                             "si" => Scale::Si,
@@ -497,8 +506,8 @@ fn build_func(name: &str, args: &[(String, String)]) -> Result<Func> {
             let mut out = StrArgs::default();
             for (key, value) in args {
                 match key.as_str() {
-                    "w" => out.width = number(value, "w")?,
-                    "max" => out.max = Some(number(value, "max")?),
+                    "w" => out.width = number(value, "w", MAX_WIDTH)?,
+                    "max" => out.max = Some(number(value, "max", usize::MAX)?),
                     "ell" => out.ellipsis = Some(value.clone()),
                     other => bail!(".str() takes w, max and ell, not {other:?}"),
                 }
@@ -1064,6 +1073,21 @@ mod tests {
     fn a_forced_prefix_stops_the_bar_jumping() {
         let f = fields(&[("v", num(759_808.0, Unit::Bytes))]);
         assert_eq!(render("$v.n(prefix:Mi,d:2)", &f), "0.72 MiB");
+    }
+
+    #[test]
+    fn precision_and_padding_are_bounded_at_parse_time() {
+        for format in [
+            "$v.n(d:17)",
+            "$v.n(d:65536)",
+            "$v.n(w:4097)",
+            "$v.str(w:4097)",
+        ] {
+            assert!(Format::parse(format).is_err(), "{format}");
+        }
+        let f = fields(&[("v", num(5.0, Unit::Percent))]);
+        assert_eq!(render("$v.n(d:16,w:4096)", &f).len(), 4096);
+        assert!(Format::parse("$v.str(w:4096,max:8192)").is_ok());
     }
 
     #[test]

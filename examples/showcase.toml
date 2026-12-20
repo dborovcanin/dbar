@@ -750,7 +750,8 @@ foreground = "$warning"
 #
 # A field can be formatted: $percent.n(w:4) pads to a fixed width so the module
 # stops resizing as the number changes, and $title.str(max:40) caps its length
-# in characters. Text in {braces} disappears whole when a field inside it has
+# in characters. Widths go up to 4096 and decimal places (d) up to 16; anything
+# larger is rejected when the config is read or reloaded. Text in {braces} disappears whole when a field inside it has
 # nothing to report, and $a|$b|'fallback' says the best thing it can. Write a
 # literal $ or { as $$ or {{. The whole format is itself a group, so a module
 # with nothing to report draws nothing rather than an empty box.
