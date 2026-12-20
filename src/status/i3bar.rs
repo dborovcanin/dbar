@@ -62,15 +62,29 @@ impl I3BarBlock {
 /// The protocol sends rendered text, so this is as much structure as there is: the text
 /// itself, and whatever percentage can be read out of it.
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "text",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "percent",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("text", Kind::Text),
+    FieldSpec::new("percent", Kind::Num(Unit::Percent)),
 ];
+
+/// Use one provider slot for the diagnostic so other sources keep their
+/// usual layout and hit targets. Wildcard groups already take every item.
+pub fn unavailable(config: &config::Config) -> Vec<StatusItem> {
+    let Some(module) = config
+        .modules()
+        .find(|m| m.source == config::Source::Provider)
+    else {
+        return Vec::new();
+    };
+    vec![StatusItem {
+        id: Some(module.name.clone()),
+        fields: Fields::default(),
+        state: State::Error,
+        urgent: false,
+        foreground: Some(Color::rgba(0xf3, 0x8b, 0xa8, 0xff)),
+        background: None,
+        action: None,
+    }]
+}
 
 /// Turn one provider update into status items.
 ///
@@ -175,12 +189,17 @@ pub struct ClickEvent<'a> {
 /// to act on.
 const QUEUED_CLICKS: usize = 32;
 
-pub struct I3BarProvider {
+// The reader owns cleanup so a stopped provider never makes the UI wait.
+// The guard also covers failures to start either thread.
+struct ProviderProcess {
     child: Child,
     /// Its place among the programs dbar is running, held for as long as it runs so a
     /// signalled bar stops it and whatever it started - a provider is somebody else's
     /// program, and i3status-rs and py3status both shell out for what they cannot read.
     _listed: crate::proc::Listed,
+}
+
+pub struct I3BarProvider {
     /// The way to the thread that writes to the provider's standard input.
     ///
     /// Writing there blocks once the pipe is full, and a provider that has stopped
@@ -210,11 +229,10 @@ impl I3BarProvider {
         let stdout = child.stdout.take().expect("stdout was piped");
         let stdin = child.stdin.take();
 
-        std::thread::Builder::new()
-            .name("status-reader".to_string())
-            .spawn(move || read_loop(stdout, sender))
-            .context("spawning status reader thread")?;
-
+        let process = ProviderProcess {
+            child,
+            _listed: listed,
+        };
         let clicks = match stdin {
             None => None,
             Some(stdin) => {
@@ -227,9 +245,15 @@ impl I3BarProvider {
             }
         };
 
+        std::thread::Builder::new()
+            .name("status-reader".to_string())
+            .spawn(move || {
+                read_loop(stdout, sender);
+                drop(process);
+            })
+            .context("spawning status reader thread")?;
+
         Ok(I3BarProvider {
-            child,
-            _listed: listed,
             clicks,
             accepts_clicks: false,
         })
@@ -298,13 +322,8 @@ fn click_loop(mut stdin: ChildStdin, clicks: std::sync::mpsc::Receiver<String>) 
     }
 }
 
-impl Drop for I3BarProvider {
+impl Drop for ProviderProcess {
     fn drop(&mut self) {
-        // Close stdin first so a well-behaved provider exits on its own: the writer thread
-        // ends when this sender goes, and the pipe closes with it.
-        self.clicks = None;
-        // Then the whole group, since what a provider started is not the provider: both of
-        // the ones anybody runs shell out for what they cannot read themselves.
         crate::proc::stop(self.child.id(), libc::SIGKILL);
         let _ = self.child.kill();
         let _ = self.child.wait();

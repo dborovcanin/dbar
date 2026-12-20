@@ -315,6 +315,7 @@ dependencies = [
  "serde_json",
  "signal-hook",
  "smithay-client-toolkit",
+ "smol_str",
  "tiny-skia",
  "toml",
  "wayland-client",

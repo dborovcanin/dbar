@@ -531,8 +531,6 @@ pub struct App {
     /// and an index kept across that would open the menu on the wrong screen or index
     /// past the end.
     opening: Option<(wl_output::WlOutput, String, f32, f32, u64)>,
-    /// Set when the status provider itself has failed; shown in place of the groups.
-    fault: Option<String>,
     /// Item names from the last "nothing matched" warning, so it is not repeated per redraw.
     warned_names: Option<Vec<String>>,
     /// Whether the block-count mismatch has already been reported.
@@ -580,6 +578,11 @@ impl App {
         let bar = &config.bar;
         let text = TextRenderer::new(&bar.font_family, bar.font_size, &bar.font_fallback)?;
 
+        let items = if provider.is_none() {
+            i3bar::unavailable(&config)
+        } else {
+            Vec::new()
+        };
         Ok(App {
             registry_state: RegistryState::new(globals),
             seat_state: SeatState::new(globals, qh),
@@ -616,7 +619,7 @@ impl App {
             media: None,
             control_warned: false,
             provider,
-            items: Vec::new(),
+            items,
             desktop: Desktop::default(),
             tray: crate::tray::TrayState::default(),
             tray_commands: None,
@@ -627,7 +630,6 @@ impl App {
             menu_timer_scheduled: false,
             hide_timer_scheduled: false,
             opening: None,
-            fault: None,
             warned_names: None,
             name_count_warned: false,
             no_output_warned: false,
@@ -654,13 +656,12 @@ impl App {
             StatusEvent::Blocks(blocks) => {
                 self.warn_about_names(&blocks);
                 self.items = i3bar::to_items(&blocks, &self.config.i3bar.names);
-                self.fault = None;
                 self.invalidate();
             }
             StatusEvent::Stopped(reason) => {
                 log::error!("status provider stopped: {reason}");
-                self.items.clear();
-                self.fault = Some(format!("status provider stopped: {reason}"));
+                self.provider = None;
+                self.items = i3bar::unavailable(&self.config);
                 self.invalidate();
             }
         }
@@ -1504,6 +1505,10 @@ impl App {
             false => None,
         };
 
+        if self.provider.is_none() {
+            // The provider slot may have moved or been renamed.
+            self.items = i3bar::unavailable(&new);
+        }
         self.config = new;
         self.travels = Travels::default();
         // A menu is laid out from the config it was opened with, and nothing re-places an
@@ -1588,7 +1593,8 @@ impl App {
                 &self.config.bar,
                 info.as_ref().and_then(|info| info.logical_size),
             );
-            self.bars[i].height = self.config.bar.height;
+            // Keep the last configured surface height. A hidden strip or a bar
+            // including its margin may get no new configure on a style reload.
             let cfg = &self.config.bar;
             self.bars[i].layer.set_exclusive_zone(if cfg.exclusive {
                 cfg.height as i32 + cfg.edge_margins().1
@@ -2095,7 +2101,6 @@ impl App {
             bars,
             painter,
             config,
-            fault,
             items,
             native,
             desktop,
@@ -2112,9 +2117,6 @@ impl App {
         let bar = &bars[i];
         painter.text.set_scale(bar.scale.max(1) as f32);
         let width = bar.width as f32;
-        if let Some(message) = fault {
-            return layout::fault(config, message, width, height, &mut painter.text);
-        }
         let inputs = Inputs {
             items,
             native,

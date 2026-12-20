@@ -58,10 +58,7 @@ const FIRST_WAIT: Duration = Duration::from_secs(1);
 const LONGEST_WAIT: Duration = Duration::from_secs(60);
 
 /// What a command publishes when its config declares nothing: the line it printed.
-pub const PLAIN: &[FieldSpec] = &[FieldSpec {
-    name: "text",
-    kind: Kind::Text,
-}];
+pub const PLAIN: &[FieldSpec] = &[FieldSpec::new("text", Kind::Text)];
 
 /// How often a command module's program is run, and what running it means.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -95,7 +92,7 @@ pub enum Message {
 pub fn spawn(
     argv: Vec<String>,
     run: Run,
-    declared: &'static [FieldSpec],
+    declared: std::sync::Arc<[FieldSpec]>,
     sender: calloop::channel::SyncSender<Message>,
     askable: bool,
     pages: bool,
@@ -117,7 +114,7 @@ pub fn spawn(
     std::thread::Builder::new()
         .name(format!("cmd:{name}"))
         .spawn(move || match run {
-            Run::Stream => stream_forever(&name, &rest, declared, &sender),
+            Run::Stream => stream_forever(&name, &rest, &declared, &sender),
             Run::Once => {
                 // One answer, and then nothing until something asks. A failure is
                 // reported the same as any other and not retried, because "once" is what
@@ -126,7 +123,7 @@ pub fn spawn(
                     if sender.send(Message::Started).is_err() {
                         return;
                     }
-                    let readings = answer(&name, &rest, declared, pages, timeout);
+                    let readings = answer(&name, &rest, &declared, pages, timeout);
                     if sender.send(Message::Readings(readings)).is_err() {
                         return;
                     }
@@ -145,7 +142,7 @@ pub fn spawn(
                     if sender.send(Message::Started).is_err() {
                         return;
                     }
-                    let readings = answer(&name, &rest, declared, pages, timeout);
+                    let readings = answer(&name, &rest, &declared, pages, timeout);
                     if sender.send(Message::Readings(readings)).is_err() {
                         return;
                     }
@@ -179,20 +176,26 @@ fn drain(asked: &mpsc::Receiver<()>) {
 fn stream_forever(
     name: &str,
     rest: &[String],
-    declared: &'static [FieldSpec],
+    declared: &[FieldSpec],
     sender: &calloop::channel::SyncSender<Message>,
 ) {
     let mut wait = FIRST_WAIT;
     loop {
-        match run_once(name, rest, declared, sender) {
-            // The command ended of its own accord, having said whatever it said.
-            Ok(()) => log::debug!("{name} ended; starting it again in {wait:?}"),
-            Err(e) => {
-                log::warn!("{name}: {e:#}");
-                if sender.send(Message::Readings(vec![failed(&e)])).is_err() {
-                    return;
-                }
-            }
+        let started = Instant::now();
+        let Err(error) = run_once(name, rest, declared, sender) else {
+            // The receiver went away.
+            return;
+        };
+        // A stream that stayed up for a full retry window has recovered.
+        if started.elapsed() >= LONGEST_WAIT {
+            wait = FIRST_WAIT;
+        }
+        log::warn!("{name}: {error:#}; restarting in {wait:?}");
+        if sender
+            .send(Message::Readings(vec![failed(&error)]))
+            .is_err()
+        {
+            return;
         }
         std::thread::sleep(wait);
         wait = (wait * 2).min(LONGEST_WAIT);
@@ -213,7 +216,7 @@ fn stream_forever(
 fn answer(
     name: &str,
     rest: &[String],
-    declared: &'static [FieldSpec],
+    declared: &[FieldSpec],
     pages: bool,
     timeout: Duration,
 ) -> Vec<Reading> {
@@ -381,7 +384,7 @@ fn read_until(stdout: &mut std::process::ChildStdout, deadline: Instant) -> std:
 fn run_once(
     program: &str,
     args: &[String],
-    declared: &'static [FieldSpec],
+    declared: &[FieldSpec],
     sender: &calloop::channel::SyncSender<Message>,
 ) -> Result<()> {
     // A streaming command runs for as long as the bar does, which makes it the one most
@@ -416,8 +419,15 @@ fn run_once(
             return Ok(());
         }
     }
+    // EOF ends a stream even on a clean exit. Give the leader a moment to
+    // report its status, but never wait indefinitely on a closed stdout.
+    let group = child.id();
+    if let Ok(Some(status)) = wait_until(&mut child, Instant::now() + Duration::from_millis(50)) {
+        crate::proc::stop(group, libc::SIGKILL);
+        anyhow::bail!("stream ended with {status}");
+    }
     reap(&mut child);
-    Ok(())
+    anyhow::bail!("stream closed its output")
 }
 
 /// A command set up the way both ways of running one need it.
@@ -497,14 +507,14 @@ fn failed(error: &anyhow::Error) -> Reading {
 /// Only fields the config declared are taken. A command is somebody else's program and may
 /// print anything; a bar that grew a field for whatever turned up would have no way to
 /// check a format against it, and no way to stop a runaway one growing for ever.
-fn reading_of(line: &str, declared: &'static [FieldSpec]) -> Reading {
+fn reading_of(line: &str, declared: &[FieldSpec]) -> Reading {
     let mut fields = Fields::default();
     let mut state = State::Idle;
 
     if !line.contains('=') {
         if let Some(spec) = declared.iter().find(|f| f.name == "text") {
-            fields.set(spec.name, Value::Text(line.to_string()));
-            fields.set_primary(spec.name);
+            fields.set_named(spec.name.clone(), Value::Text(line.to_string()));
+            fields.set_primary(&spec.name);
         }
         return Reading { fields, state };
     }
@@ -530,11 +540,11 @@ fn reading_of(line: &str, declared: &'static [FieldSpec]) -> Reading {
         // against when a rule names no field, which is the rule the native collectors
         // follow too.
         if primary.is_none() && matches!(parsed, Value::Num { .. }) {
-            primary = Some(spec.name);
+            primary = Some(&spec.name);
         }
-        fields.set(spec.name, parsed);
+        fields.set_named(spec.name.clone(), parsed);
     }
-    if let Some(name) = primary.or(declared.first().map(|f| f.name)) {
+    if let Some(name) = primary.or(declared.first().map(|f| &f.name)) {
         fields.set_primary(name);
     }
     Reading { fields, state }
@@ -583,6 +593,31 @@ fn state_of(word: &str) -> Option<State> {
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn stream_eof_is_a_failure_even_after_a_good_reading() {
+        let _alone = crate::proc::alone();
+        for script in ["echo ONLINE; exit 7", "exit 0", "exec 1>&-; sleep 30"] {
+            let (sender, _receiver) = calloop::channel::sync_channel(2);
+            let start = std::time::Instant::now();
+            let err = super::run_once("sh", &["-c".into(), script.into()], super::PLAIN, &sender)
+                .expect_err("the stream stopped");
+            assert_eq!(super::failed(&err).state, super::State::Error);
+            assert!(start.elapsed() < std::time::Duration::from_secs(5));
+        }
+    }
+
+    #[test]
+    fn a_reading_can_outlive_its_command_schema() {
+        let name = "a_field_name_longer_than_an_inline_string";
+        let schema = vec![FieldSpec {
+            name: name.into(),
+            kind: Kind::Text,
+        }];
+        let reading = reading_of(&format!("{name}=ok"), &schema);
+        drop(schema);
+        assert_eq!(text_of(&reading, name), Some("ok".into()));
+    }
+
     /// A script that never finishes is stopped rather than waited on. Without this the
     /// thread is held forever and the module sits in front of a spinner - and a spinner
     /// that never stops is an animation running while nothing is happening, which is the
@@ -887,34 +922,13 @@ mod tests {
 
     /// What a module in a config would declare for these tests.
     const DECLARED: &[FieldSpec] = &[
-        FieldSpec {
-            name: "text",
-            kind: Kind::Text,
-        },
-        FieldSpec {
-            name: "count",
-            kind: Kind::Num(Unit::None),
-        },
-        FieldSpec {
-            name: "used",
-            kind: Kind::Num(Unit::Percent),
-        },
-        FieldSpec {
-            name: "name",
-            kind: Kind::Text,
-        },
-        FieldSpec {
-            name: "title",
-            kind: Kind::Text,
-        },
-        FieldSpec {
-            name: "by",
-            kind: Kind::Text,
-        },
-        FieldSpec {
-            name: "artist",
-            kind: Kind::Text,
-        },
+        FieldSpec::new("text", Kind::Text),
+        FieldSpec::new("count", Kind::Num(Unit::None)),
+        FieldSpec::new("used", Kind::Num(Unit::Percent)),
+        FieldSpec::new("name", Kind::Text),
+        FieldSpec::new("title", Kind::Text),
+        FieldSpec::new("by", Kind::Text),
+        FieldSpec::new("artist", Kind::Text),
     ];
 
     fn read(line: &str) -> Reading {

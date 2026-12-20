@@ -1050,25 +1050,36 @@ fn a_cut_lands_between_characters_however_wide_they_are() {
     );
 }
 
-/// The bar keeps its ground while it is saying what went wrong. The renderer paints
-/// what the frame carries and nothing else, so a fault frame that carried no ground
-/// put its message straight onto the wallpaper.
 #[test]
-fn a_fault_keeps_the_bar_it_is_drawn_on() {
-    let cfg = Config::parse(
-        "[colors]\nink = \"#1e1e2e\"\n\n[bar]\nheight = 20\n\n\
-             [bar.background]\ncolor = \"$ink\"\nradius = 8\n",
-    )
-    .expect("a bar with a ground");
-    let frame = fault(&cfg, "the provider stopped", 200.0, 20.0, &mut Fixed);
+fn provider_failure_leaves_native_modules_on_the_bar() {
+    let config = r##"
+[bar.background]
+color = "#1e1e2e"
+radius = 8
+[left]
+groups = ["g"]
+[group.g]
+modules = ["wifi", "other", "cpu"]
+[module.wifi]
+format = "$percent"
+[module.cpu]
+source = "cpu"
+format = "CPU"
+"##;
+    let cfg = Config::parse(config).unwrap();
+    let items = crate::status::i3bar::unavailable(&cfg);
+    let frame = frame_with(
+        config,
+        &items,
+        Registry::fixture(Which::Cpu, Reading::default()),
+    );
     assert_eq!(frame.background, cfg.bar.background);
     assert_eq!(frame.radius, cfg.bar.radius);
-    assert_eq!(frame.groups[0].modules[0].text, "the provider stopped");
-
-    // A bar configured with no ground of its own still has none here.
-    let plain = Config::parse("[bar]\nheight = 20\n").expect("a bar with nothing on it");
-    let frame = fault(&plain, "the provider stopped", 200.0, 20.0, &mut Fixed);
-    assert_eq!(frame.background, Color::TRANSPARENT);
+    let modules = &frame.groups[0].modules;
+    assert_eq!(modules.len(), 2);
+    assert_eq!(modules[0].text, "i3bar unavailable");
+    assert!(modules[0].action.is_none());
+    assert_eq!(modules[1].text, "CPU");
 }
 
 /// The first frame has nothing on screen to compare against, so all of it is new.
@@ -1320,7 +1331,7 @@ format = "$text"
         argv: vec!["weather".to_string()],
         run: crate::collect::command::Run::Once,
         pages: true,
-        fields: crate::collect::command::PLAIN,
+        fields: crate::collect::command::PLAIN.into(),
         timeout: std::time::Duration::from_secs(30),
     });
     let page = |showing: usize| {
@@ -1368,7 +1379,7 @@ icon = "$clock"
         argv: vec!["weather".to_string()],
         run: crate::collect::command::Run::Every(std::time::Duration::from_secs(1800)),
         pages: false,
-        fields: crate::collect::command::PLAIN,
+        fields: crate::collect::command::PLAIN.into(),
         timeout: std::time::Duration::from_secs(30),
     });
     let mut fields = Fields::default();
@@ -1422,7 +1433,7 @@ interval = "once"
         argv: vec!["weather".to_string()],
         run: crate::collect::command::Run::Once,
         pages: false,
-        fields: crate::collect::command::PLAIN,
+        fields: crate::collect::command::PLAIN.into(),
         timeout: std::time::Duration::from_secs(30),
     });
     let frame = |waiting: std::collections::HashSet<Which>| {

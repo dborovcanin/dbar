@@ -21,18 +21,9 @@ use crate::status::{FieldSpec, Kind, Unit};
 /// what a state rule keys on to give one program its own colour without matching on a
 /// title that changes every time a tab does.
 pub const WINDOW_FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "title",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "app_id",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "class",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("title", Kind::Text),
+    FieldSpec::new("app_id", Kind::Text),
+    FieldSpec::new("class", Kind::Text),
 ];
 
 /// A window, as much of it as a bar has any use for.
@@ -46,31 +37,16 @@ pub struct Window {
 }
 
 /// What one workspace can offer a format.
-pub const WORKSPACE_FIELDS: &[FieldSpec] = &[FieldSpec {
-    name: "name",
-    kind: Kind::Text,
-}];
+pub const WORKSPACE_FIELDS: &[FieldSpec] = &[FieldSpec::new("name", Kind::Text)];
 
 /// What the binding-mode module can offer a format.
-pub const MODE_FIELDS: &[FieldSpec] = &[FieldSpec {
-    name: "mode",
-    kind: Kind::Text,
-}];
+pub const MODE_FIELDS: &[FieldSpec] = &[FieldSpec::new("mode", Kind::Text)];
 
 /// What the keyboard-layout module can offer a format.
 pub const LANGUAGE_FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "layout",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "short",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "index",
-        kind: Kind::Num(Unit::None),
-    },
+    FieldSpec::new("layout", Kind::Text),
+    FieldSpec::new("short", Kind::Text),
+    FieldSpec::new("index", Kind::Num(Unit::None)),
 ];
 
 /// One entry of the workspace list.

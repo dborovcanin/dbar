@@ -319,7 +319,8 @@ make uninstall
 Releases are made by pushing a tag. `make release` checks that `main` is clean
 and matches `origin/main`, then tags the version in `Cargo.toml` as `v<version>`
 and pushes it; `git push origin v0.1.0` by hand does the same thing. The tag is
-what GitHub Actions reacts to: it builds `dbar-linux-x86_64` in Arch Linux,
+what GitHub Actions reacts to. It tests the tagged source in release mode on
+Arch Linux and, if the tests pass, builds `dbar-linux-x86_64`,
 creates the release, and attaches the binary and its SHA-256 checksum. Nothing
 is built or uploaded from a maintainer's machine, and a failed run is re-run
 from the Actions tab rather than re-tagged.
@@ -461,7 +462,7 @@ position = "top"      # or "bottom"
 margin = { top = 6, right = 8, bottom = 0, left = 8 }  # or one number for all four sides
 padding = { left = 8, right = 8 }  # space between the bar's edges and its groups
 gap = 6               # space between groups
-font = "Inter 10"
+font = "Inter 10"     # family and a positive, finite size in pixels
 fallback = [          # for glyphs `font` lacks; omit and dbar chooses
   "Symbols Nerd Font",
   "Noto Color Emoji",
@@ -1364,8 +1365,10 @@ One key is read rather than drawn: `state=good|warning|critical|error` is how
 the command rates what it is reporting, and it is what `state = "warning"` rules
 match on.
 
-If the command exits, dbar reports an error and starts it again, waiting a
-second and then doubling up to a minute, so a typo in the name costs nothing.
+If a streaming command exits or closes its output, dbar replaces the last
+reading with an error and restarts the command. The wait starts at one second
+and doubles up to a minute. Once a stream stays up for a minute, its next
+restart waits just one second again.
 Commands are killed when the bar is, so a restart does not leave them behind.
 
 ### The i3bar provider
@@ -1404,6 +1407,7 @@ built-in default.
 
 If a group's module list matches nothing, dbar logs a warning naming the block
 names the provider is actually sending, rather than leaving a blank bar with no
-explanation. Failures of the provider itself bypass the group configuration and
-are always drawn, so they cannot be hidden by a module list that filters them
-out.
+explanation. If the provider cannot start or stops sending because its output
+closed, dbar logs the reason and shows `i3bar unavailable` in the first
+provider slot. Other sources keep updating. Restart dbar to start the provider
+again.

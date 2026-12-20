@@ -6,6 +6,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context as _, Result, anyhow, bail};
@@ -148,7 +149,7 @@ impl TrayView {
 
 impl Source {
     /// What a format written against this source may name.
-    pub fn fields(&self) -> &'static [FieldSpec] {
+    pub fn fields(&self) -> &[FieldSpec] {
         match self {
             Source::Native(which) => which.fields(),
             Source::Provider => crate::status::i3bar::FIELDS,
@@ -229,15 +230,7 @@ fn kind_word(kind: crate::status::Kind) -> &'static str {
 fn share_command_fields(positions: &mut [Position; 3]) -> Result<()> {
     use crate::collect::{CommandSpec, Which};
 
-    // `mixed` says whether the modules on one command declared the same schema, which is
-    // the ordinary case: they then keep the slice the config already leaked for them.
-    struct Union {
-        fields: Vec<(FieldSpec, String)>,
-        first: &'static [FieldSpec],
-        mixed: bool,
-    }
-
-    let mut shared: HashMap<CommandSpec, Union> = HashMap::new();
+    let mut shared: HashMap<CommandSpec, Vec<(FieldSpec, &str)>> = HashMap::new();
     for module in positions
         .iter()
         .flat_map(|p| &p.groups)
@@ -246,17 +239,8 @@ fn share_command_fields(positions: &mut [Position; 3]) -> Result<()> {
         let Source::Native(Which::Command(spec)) = &module.source else {
             continue;
         };
-        let entry = shared.entry(spec.clone()).or_insert_with(|| Union {
-            fields: Vec::new(),
-            first: spec.fields,
-            mixed: false,
-        });
-        let same = entry.first.len() == spec.fields.len()
-            && std::iter::zip(entry.first, spec.fields)
-                .all(|(a, b)| a.name == b.name && a.kind == b.kind);
-        entry.mixed |= !same;
-        let union = &mut entry.fields;
-        for declared in spec.fields {
+        let union = shared.entry(spec.clone()).or_default();
+        for declared in spec.fields.iter() {
             match union.iter().find(|(f, _)| f.name == declared.name) {
                 Some((seen, first)) if seen.kind != declared.kind => bail!(
                     "modules {first:?} and {:?} run the same command on the same schedule, \
@@ -269,22 +253,14 @@ fn share_command_fields(positions: &mut [Position; 3]) -> Result<()> {
                     kind_word(declared.kind),
                 ),
                 Some(_) => {}
-                None => union.push((*declared, module.name.clone())),
+                None => union.push((declared.clone(), &module.name)),
             }
         }
     }
 
-    // Leaked per shared command while the config is read, the same as the schemas it is
-    // built from, so the fields stay `'static` for the thread that parses the output - and
-    // the same handful of bytes per reload as those, for the same reason.
-    let unions: HashMap<CommandSpec, &'static [FieldSpec]> = shared
+    let unions: HashMap<CommandSpec, Arc<[FieldSpec]>> = shared
         .into_iter()
-        .filter(|(_, union)| union.mixed)
-        .map(|(spec, union)| {
-            let fields: Vec<FieldSpec> = union.fields.into_iter().map(|(f, _)| f).collect();
-            let leaked: &'static [FieldSpec] = Box::leak(fields.into_boxed_slice());
-            (spec, leaked)
-        })
+        .map(|(spec, fields)| (spec, fields.into_iter().map(|(f, _)| f).collect()))
         .collect();
 
     for module in positions
@@ -296,7 +272,7 @@ fn share_command_fields(positions: &mut [Position; 3]) -> Result<()> {
             continue;
         };
         if let Some(fields) = unions.get(spec) {
-            spec.fields = fields;
+            spec.fields = fields.clone();
         }
     }
     Ok(())
@@ -1851,14 +1827,17 @@ impl Config {
     /// moving a line changes the file and not what the command promises.
     pub fn command_schemas(
         &self,
-    ) -> HashMap<crate::collect::CommandSpec, Vec<(&'static str, crate::status::Kind)>> {
+    ) -> HashMap<crate::collect::CommandSpec, Vec<(&str, crate::status::Kind)>> {
         let mut schemas = HashMap::new();
         for module in self.modules() {
             let Source::Native(Which::Command(spec)) = &module.source else {
                 continue;
             };
-            let mut fields: Vec<(&'static str, crate::status::Kind)> =
-                spec.fields.iter().map(|f| (f.name, f.kind)).collect();
+            let mut fields: Vec<(&str, crate::status::Kind)> = spec
+                .fields
+                .iter()
+                .map(|f| (f.name.as_str(), f.kind))
+                .collect();
             fields.sort_unstable_by_key(|(name, _)| *name);
             schemas.insert(spec.clone(), fields);
         }
@@ -2014,6 +1993,9 @@ impl Config {
         let palette = Palette::new(&raw.colors)?;
 
         let (font_family, font_size) = parse_font(&raw.bar.font);
+        if !font_size.is_finite() || font_size <= 0.0 {
+            bail!("in [bar] font: size must be finite and positive, got {font_size}");
+        }
         let autohide = parse_autohide(&raw.bar)?;
         let bar = Bar {
             height: raw.bar.height.max(1),
@@ -2522,7 +2504,7 @@ pub fn sources() -> Vec<(&'static str, Source)> {
                 argv: Vec::new(),
                 run: Run::Stream,
                 pages: false,
-                fields: crate::collect::command::PLAIN,
+                fields: crate::collect::command::PLAIN.into(),
                 timeout: DEFAULT_COMMAND_TIMEOUT,
             })),
         ),
@@ -2589,28 +2571,17 @@ fn resolve_source(module_name: &str, raw: Option<&RawModule>) -> Result<Source> 
             }
             let declared = raw.map(|m| &m.fields).filter(|f| !f.is_empty());
             let fields = match declared {
-                None => crate::collect::command::PLAIN,
+                None => crate::collect::command::PLAIN.into(),
                 Some(declared) => {
                     let mut specs = Vec::with_capacity(declared.len());
                     for (name, kind) in declared {
                         specs.push(FieldSpec {
-                            // A field's name outlives the config it came from, because the
-                            // thread parsing the command's output holds it for as long as
-                            // it runs and a reading holds it after that.
-                            //
-                            // A reload re-reads the file and leaks these again: a handful
-                            // of bytes per command module that never come back. It is left
-                            // that way because a reload is a person pressing a key, and
-                            // owning these instead means `Arc` where every source has a
-                            // `&'static str` - the registry, the readings, the formats. If
-                            // dbar ever reloads on its own, that arithmetic changes and
-                            // this is the first thing to fix.
-                            name: Box::leak(name.clone().into_boxed_str()),
+                            name: name.as_str().into(),
                             kind: field_kind(kind)
                                 .with_context(|| format!("in [module.{module_name}.fields]"))?,
                         });
                     }
-                    Box::leak(specs.into_boxed_slice())
+                    specs.into()
                 }
             };
             let run = parse_run(raw.and_then(|m| m.interval.as_deref()), module_name)?;

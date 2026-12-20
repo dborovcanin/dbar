@@ -28,28 +28,16 @@ use super::Reading;
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value as Field};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "volume",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("volume", Kind::Num(Unit::Percent)),
     // A flag, drawn as `yes` or `no` and matched as either, so a state rule reads what was
     // measured rather than searching the text a format produced.
-    FieldSpec {
-        name: "muted",
-        kind: Kind::Flag,
-    },
+    FieldSpec::new("muted", Kind::Flag),
     // What is actually playing it: "Speaker", "HDMI", the name of a headset.
-    FieldSpec {
-        name: "device",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("device", Kind::Text),
     // Which socket the sound is leaving by, as one of a few known words rather than the
     // card's own wording, so a state rule can match it: `headphones`, `speaker`, `hdmi`,
     // `bluetooth`, `line-out` or `other`. Plugging headphones in changes this.
-    FieldSpec {
-        name: "port",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("port", Kind::Text),
 ];
 
 /// What the bar can ask PipeWire to do, when a person scrolls or clicks on the volume.
@@ -119,7 +107,7 @@ fn absent(
 ) -> Result<(), std::sync::mpsc::SendError<Reading>> {
     let mut fields = Fields::default();
     for spec in FIELDS {
-        fields.set(spec.name, Field::Absent);
+        fields.set_named(spec.name.clone(), Field::Absent);
     }
     fields.set_primary("volume");
     sender.send(Reading {
@@ -344,7 +332,7 @@ impl Sinks {
             }
             _ => {
                 for spec in FIELDS {
-                    fields.set(spec.name, Field::Absent);
+                    fields.set_named(spec.name.clone(), Field::Absent);
                 }
             }
         }

@@ -193,7 +193,7 @@ fn check_items(items: &[Item], spec: &[FieldSpec]) -> Result<()> {
                         continue;
                     };
                     let field = spec.iter().find(|f| f.name == name).ok_or_else(|| {
-                        let known: Vec<&str> = spec.iter().map(|f| f.name).collect();
+                        let known: Vec<&str> = spec.iter().map(|f| f.name.as_str()).collect();
                         anyhow!(
                             "this source publishes no field ${name}; it has {}",
                             if known.is_empty() {
@@ -1253,10 +1253,7 @@ mod tests {
 
     #[test]
     fn checking_catches_a_field_the_source_cannot_publish() {
-        let spec = [FieldSpec {
-            name: "text",
-            kind: Kind::Text,
-        }];
+        let spec = [FieldSpec::new("text", Kind::Text)];
         assert!(Format::parse("$text").unwrap().check(&spec).is_ok());
 
         let e = Format::parse("$nope")
@@ -1269,10 +1266,7 @@ mod tests {
 
     #[test]
     fn checking_catches_a_function_the_field_cannot_use() {
-        let spec = [FieldSpec {
-            name: "text",
-            kind: Kind::Text,
-        }];
+        let spec = [FieldSpec::new("text", Kind::Text)];
         let e = Format::parse("$text.n(d:1)")
             .unwrap()
             .check(&spec)
@@ -1282,10 +1276,7 @@ mod tests {
 
     #[test]
     fn checking_reaches_inside_groups_and_chains() {
-        let spec = [FieldSpec {
-            name: "text",
-            kind: Kind::Text,
-        }];
+        let spec = [FieldSpec::new("text", Kind::Text)];
         assert!(Format::parse("{$nope}").unwrap().check(&spec).is_err());
         assert!(Format::parse("$text|$nope").unwrap().check(&spec).is_err());
     }

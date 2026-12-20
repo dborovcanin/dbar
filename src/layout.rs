@@ -993,9 +993,6 @@ struct SizedModule {
     on_click: Option<Arc<ClickActions>>,
 }
 
-/// Colour used for messages dbar generates itself, matching the i3bar convention.
-const FAULT_COLOR: Color = Color::rgba(0xf3, 0x8b, 0xa8, 0xff);
-
 /// One thing a group will draw, before it has been measured.
 struct Candidate<'g, 'i> {
     module: &'g ModuleCfg,
@@ -1053,7 +1050,12 @@ fn collect<'g, 'i>(group: &'g GroupCfg, inputs: &Inputs<'i>) -> Vec<Candidate<'g
 
     let from_item = |module: &'g ModuleCfg, item: &'i StatusItem| Candidate {
         module,
-        text: wording(module, inputs.alt).render(&item.fields),
+        // A provider format may require fields the failed provider never sent.
+        text: if item.state == crate::status::State::Error {
+            "i3bar unavailable".to_string()
+        } else {
+            wording(module, inputs.alt).render(&item.fields)
+        },
         flags: StateFlags {
             urgent: item.urgent,
             state: item.state,
@@ -2635,80 +2637,6 @@ pub fn compute(
     }
 
     frame
-}
-
-/// A frame showing a single message from dbar itself.
-///
-/// Provider failures bypass the group configuration entirely: a fault reported as an ordinary
-/// block would be dropped by any group that selects modules by name, which is exactly when the
-/// message matters most.
-pub fn fault(
-    cfg: &Config,
-    message: &str,
-    width: f32,
-    height: f32,
-    text: &mut dyn Measure,
-) -> Frame {
-    let padding = 10.0;
-    let module_width = text.measure(message) + padding * 2.0;
-    let inset = cfg.bar.padding;
-    let x = inset.left + (width - inset.left - inset.right - module_width).max(0.0);
-    let height = (height - inset.top - inset.bottom).max(0.0);
-
-    Frame {
-        groups: vec![PlacedGroup {
-            collapse: None,
-            content_right: None,
-            text_right: None,
-            content_edge: None,
-            x,
-            y: inset.top,
-            width: module_width,
-            height,
-            background: Color::TRANSPARENT,
-            opacity: 1.0,
-            border: 0.0,
-            border_color: Color::TRANSPARENT,
-            edges: Edges {
-                left: EdgeShape::None,
-                right: EdgeShape::None,
-                radius: 0.0,
-            },
-            modules: vec![PlacedModule {
-                x,
-                y: inset.top,
-                width: module_width,
-                height,
-                content_right: None,
-                text_right: None,
-                icon: None,
-                action: None,
-                name: None,
-                alt_button: Button::Left,
-                collapsible: false,
-                collapse_button: Button::Right,
-                refresh: None,
-                mute: None,
-                paged: None,
-                on_click: None,
-                text: message.to_string(),
-                text_x: x + padding,
-                text_y: inset.top + height / 2.0,
-                foreground: FAULT_COLOR,
-                background: Color::TRANSPARENT,
-                radius: 0.0,
-                border: 0.0,
-                border_color: Color::TRANSPARENT,
-                alt: None,
-            }],
-            separators: Vec::new(),
-        }],
-        // The bar keeps its own ground while it is saying what went wrong: a message that
-        // needs reading is not the moment to lose the surface it is read on.
-        background: cfg.bar.background,
-        radius: cfg.bar.radius,
-        ..Frame::default()
-    }
 }
 
 #[cfg(test)]

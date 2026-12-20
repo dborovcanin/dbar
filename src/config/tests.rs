@@ -1,3 +1,15 @@
+#[test]
+fn invalid_font_sizes_are_rejected_before_shaping() {
+    for size in ["0", "-1", "NaN", "inf", "1e99"] {
+        let err = Config::parse(&format!(
+            r#"[bar]
+font = "DejaVu Sans {size}""#
+        ))
+        .unwrap_err();
+        assert!(err.to_string().contains("[bar] font"), "{err}");
+    }
+}
+
 /// A config with one module, so a button test says only what it is about.
 fn one_module(body: &str) -> String {
     format!(
@@ -85,7 +97,7 @@ fn the_same_program_on_two_schedules_is_two_programs() {
         argv: vec!["s".to_string()],
         run: Run::Every(Duration::from_secs(1)),
         pages: false,
-        fields: crate::collect::command::PLAIN,
+        fields: crate::collect::command::PLAIN.into(),
         timeout: DEFAULT_COMMAND_TIMEOUT,
     };
     let b = crate::collect::CommandSpec {
@@ -118,8 +130,8 @@ fn every_source_a_module_can_name_is_one_the_help_lists() {
         let cfg = Config::parse(&one_module(&body))
             .unwrap_or_else(|e| panic!("a module reading from {name:?}: {e:#}"));
         let resolved = &cfg.modules().next().expect("one module").source;
-        let listed: Vec<&str> = listed.fields().iter().map(|f| f.name).collect();
-        let real: Vec<&str> = resolved.fields().iter().map(|f| f.name).collect();
+        let listed: Vec<&str> = listed.fields().iter().map(|f| f.name.as_str()).collect();
+        let real: Vec<&str> = resolved.fields().iter().map(|f| f.name.as_str()).collect();
         assert_eq!(listed, real, "{name} publishes something else than it says");
     }
 }
@@ -158,13 +170,25 @@ format = "$wind"
         let Source::Native(Which::Command(spec)) = &module.source else {
             panic!("{} is not a command module", module.name);
         };
-        let names: Vec<&str> = spec.fields.iter().map(|f| f.name).collect();
+        let names: Vec<&str> = spec.fields.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["temp", "wind"], "in module {:?}", module.name);
     }
 
     // And one command, not two: the schemas differing is not what tells two of them
     // apart.
-    assert_eq!(cfg.collectors().len(), 1);
+    let collectors = cfg.collectors();
+    assert_eq!(collectors.len(), 1);
+    let Which::Command(command) = collectors.keys().next().unwrap() else {
+        unreachable!()
+    };
+    let schema = Arc::downgrade(&command.fields);
+    drop(collectors);
+    assert!(schema.upgrade().is_some());
+    drop(cfg);
+    assert!(
+        schema.upgrade().is_none(),
+        "discarded config kept its schema"
+    );
 }
 
 /// Sharing a reading means agreeing about what is in it. Two modules that do not are
@@ -363,7 +387,7 @@ fn paging_tells_one_command_from_another() {
         argv: vec!["w".to_string()],
         run: Run::Once,
         pages: false,
-        fields: crate::collect::command::PLAIN,
+        fields: crate::collect::command::PLAIN.into(),
         timeout: DEFAULT_COMMAND_TIMEOUT,
     };
     let paged = crate::collect::CommandSpec {

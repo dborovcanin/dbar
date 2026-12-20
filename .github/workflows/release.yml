@@ -47,6 +47,9 @@ jobs:
 
       - uses: Swatinem/rust-cache@v2
 
+      - name: Test the tagged source
+        run: cargo test --release --locked
+
       - name: Build the downloadable binary
         run: |
           cargo build --release --locked

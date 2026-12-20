@@ -324,7 +324,13 @@ fn main() -> Result<()> {
     // A native configuration runs no child process at all.
     let (status_tx, status_rx) = calloop::channel::sync_channel(QUEUED_UPDATES);
     let provider = if config.needs_provider() {
-        Some(I3BarProvider::spawn(&config.i3bar, status_tx)?)
+        match I3BarProvider::spawn(&config.i3bar, status_tx) {
+            Ok(provider) => Some(provider),
+            Err(e) => {
+                log::error!("status provider unavailable: {e:#}");
+                None
+            }
+        }
     } else {
         log::info!("no module reads from a status provider, so none is started");
         None
@@ -494,7 +500,7 @@ fn main() -> Result<()> {
         let trigger = match crate::collect::command::spawn(
             spec.argv.clone(),
             spec.run,
-            spec.fields,
+            spec.fields.clone(),
             tx,
             askable.contains(which),
             spec.pages,

@@ -10,10 +10,7 @@ use anyhow::{Context as _, Result, bail};
 use super::{Collector, Reading};
 use crate::status::{FieldSpec, Kind, State, Unit, Value};
 
-pub const FIELDS: &[FieldSpec] = &[FieldSpec {
-    name: "utilization",
-    kind: Kind::Num(Unit::Percent),
-}];
+pub const FIELDS: &[FieldSpec] = &[FieldSpec::new("utilization", Kind::Num(Unit::Percent))];
 
 const STAT: &str = "/proc/stat";
 

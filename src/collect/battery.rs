@@ -18,46 +18,25 @@ use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "percent",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("percent", Kind::Num(Unit::Percent)),
     // `charging`, `discharging`, `full`, `not charging` or `unknown`, lowercased so a
     // state rule can match it without knowing how the kernel capitalises.
-    FieldSpec {
-        name: "status",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("status", Kind::Text),
     // `mains` or `battery`: what the machine is running on, which is not the same
     // question as whether the battery is charging. A full battery on the mains says
     // `not charging`, and so does one a charge threshold is holding back.
-    FieldSpec {
-        name: "supply",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("supply", Kind::Text),
     // What the battery is drawing or taking on. Absent when the hardware cannot say.
-    FieldSpec {
-        name: "power",
-        kind: Kind::Num(Unit::Watts),
-    },
+    FieldSpec::new("power", Kind::Num(Unit::Watts)),
     // Until empty when discharging, until full when charging. Absent when nothing is
     // moving, because there is no answer rather than an infinite one.
-    FieldSpec {
-        name: "time",
-        kind: Kind::Dur,
-    },
+    FieldSpec::new("time", Kind::Dur),
     // What the battery still holds at full, against what it held when new.
-    FieldSpec {
-        name: "health",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("health", Kind::Num(Unit::Percent)),
     // The level charging stops at, when something has capped it - TLP and the ThinkPad
     // firmware both do. Absent when nothing is holding it back, so a format only mentions
     // a cap on a machine that has one.
-    FieldSpec {
-        name: "threshold",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("threshold", Kind::Num(Unit::Percent)),
 ];
 
 const CLASS: &str = "/sys/class/power_supply";

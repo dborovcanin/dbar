@@ -14,6 +14,8 @@ pub mod i3bar;
 
 use std::time::{Duration, SystemTime};
 
+use smol_str::SmolStr;
+
 use crate::color::Color;
 
 pub use i3bar::{ClickEvent, I3BarProvider, StatusEvent};
@@ -133,10 +135,19 @@ impl Kind {
 }
 
 /// One field a source promises to publish.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 pub struct FieldSpec {
-    pub name: &'static str,
+    pub name: SmolStr,
     pub kind: Kind,
+}
+
+impl FieldSpec {
+    pub const fn new(name: &'static str, kind: Kind) -> Self {
+        Self {
+            name: SmolStr::new_static(name),
+            kind,
+        }
+    }
 }
 
 /// The values one status item currently carries, in the order the source published them.
@@ -145,7 +156,7 @@ pub struct FieldSpec {
 /// and allocation, and it keeps the order stable for anything that lists them.
 #[derive(Clone, Debug, Default)]
 pub struct Fields {
-    entries: Vec<(&'static str, Value)>,
+    entries: Vec<(SmolStr, Value)>,
     /// The field a state rule keys on when it names none.
     primary: Option<usize>,
 }
@@ -163,6 +174,10 @@ impl Fields {
     }
 
     pub fn set(&mut self, name: &'static str, value: Value) {
+        self.set_named(SmolStr::new_static(name), value);
+    }
+
+    pub fn set_named(&mut self, name: SmolStr, value: Value) {
         match self.entries.iter_mut().find(|(n, _)| *n == name) {
             Some(entry) => entry.1 = value,
             None => self.entries.push((name, value)),
@@ -173,7 +188,7 @@ impl Fields {
     ///
     /// A source knows which of its numbers is the one a user means by "above 80"; asking
     /// every config to name it would be noise.
-    pub fn set_primary(&mut self, name: &'static str) {
+    pub fn set_primary(&mut self, name: &str) {
         self.primary = self.entries.iter().position(|(n, _)| *n == name);
     }
 

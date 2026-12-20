@@ -20,29 +20,14 @@ use crate::dbus::{Arg, Connection, Value};
 use crate::status::{FieldSpec, Fields, Kind, State, Value as Field};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "title",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "artist",
-        kind: Kind::Text,
-    },
-    FieldSpec {
-        name: "album",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("title", Kind::Text),
+    FieldSpec::new("artist", Kind::Text),
+    FieldSpec::new("album", Kind::Text),
     // `playing`, `paused` or `stopped`, lowercased so a state rule can match it without
     // knowing how the player capitalises.
-    FieldSpec {
-        name: "status",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("status", Kind::Text),
     // What is playing it: "Firefox", "Spotify". Its own name for itself.
-    FieldSpec {
-        name: "player",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("player", Kind::Text),
 ];
 
 const PREFIX: &str = "org.mpris.MediaPlayer2.";
@@ -129,7 +114,7 @@ fn silence(
 ) -> Result<(), std::sync::mpsc::SendError<Reading>> {
     let mut fields = Fields::default();
     for spec in FIELDS {
-        fields.set(spec.name, Field::Absent);
+        fields.set_named(spec.name.clone(), Field::Absent);
     }
     sender.send(Reading {
         fields,

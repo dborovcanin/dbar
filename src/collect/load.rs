@@ -12,24 +12,12 @@ use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "one",
-        kind: Kind::Num(Unit::None),
-    },
-    FieldSpec {
-        name: "five",
-        kind: Kind::Num(Unit::None),
-    },
-    FieldSpec {
-        name: "fifteen",
-        kind: Kind::Num(Unit::None),
-    },
+    FieldSpec::new("one", Kind::Num(Unit::None)),
+    FieldSpec::new("five", Kind::Num(Unit::None)),
+    FieldSpec::new("fifteen", Kind::Num(Unit::None)),
     // The one-minute figure against the number of cores, so a threshold means the same
     // thing on every machine.
-    FieldSpec {
-        name: "percent",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("percent", Kind::Num(Unit::Percent)),
 ];
 
 const LOADAVG: &str = "/proc/loadavg";

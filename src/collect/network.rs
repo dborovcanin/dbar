@@ -17,49 +17,22 @@ use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "down",
-        kind: Kind::Num(Unit::BytesPerSec),
-    },
-    FieldSpec {
-        name: "up",
-        kind: Kind::Num(Unit::BytesPerSec),
-    },
-    FieldSpec {
-        name: "device",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("down", Kind::Num(Unit::BytesPerSec)),
+    FieldSpec::new("up", Kind::Num(Unit::BytesPerSec)),
+    FieldSpec::new("device", Kind::Text),
     // `up`, `down`, `dormant` - what the kernel says the link is doing.
-    FieldSpec {
-        name: "state",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("state", Kind::Text),
     // Everything sent and received since the interface came up.
-    FieldSpec {
-        name: "received",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "sent",
-        kind: Kind::Num(Unit::Bytes),
-    },
+    FieldSpec::new("received", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("sent", Kind::Num(Unit::Bytes)),
     // The wireless network this interface is on. Absent on a cable, and on a card that is
     // up but has joined nothing.
-    FieldSpec {
-        name: "ssid",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("ssid", Kind::Text),
     // How strong the link to the access point is, as a share of the usable range.
-    FieldSpec {
-        name: "signal",
-        kind: Kind::Num(Unit::Percent),
-    },
+    FieldSpec::new("signal", Kind::Num(Unit::Percent)),
     // The same thing as the radio reports it, in dBm, which is what every other wireless
     // tool prints and what a person comparing two spots on the sofa wants to see.
-    FieldSpec {
-        name: "dbm",
-        kind: Kind::Num(Unit::None),
-    },
+    FieldSpec::new("dbm", Kind::Num(Unit::None)),
 ];
 
 /// The usable range of a wireless signal, in dBm.

@@ -11,34 +11,13 @@ use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "percent",
-        kind: Kind::Num(Unit::Percent),
-    },
-    FieldSpec {
-        name: "used",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "total",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "available",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "swap_percent",
-        kind: Kind::Num(Unit::Percent),
-    },
-    FieldSpec {
-        name: "swap_used",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "swap_total",
-        kind: Kind::Num(Unit::Bytes),
-    },
+    FieldSpec::new("percent", Kind::Num(Unit::Percent)),
+    FieldSpec::new("used", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("total", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("available", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("swap_percent", Kind::Num(Unit::Percent)),
+    FieldSpec::new("swap_used", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("swap_total", Kind::Num(Unit::Bytes)),
 ];
 
 const MEMINFO: &str = "/proc/meminfo";

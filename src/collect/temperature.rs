@@ -18,25 +18,13 @@ use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
     // The hottest sensor on the chip, which is what a temperature module is about.
-    FieldSpec {
-        name: "temp",
-        kind: Kind::Num(Unit::Celsius),
-    },
+    FieldSpec::new("temp", Kind::Num(Unit::Celsius)),
     // The average across the chip's sensors, steadier than the peak.
-    FieldSpec {
-        name: "average",
-        kind: Kind::Num(Unit::Celsius),
-    },
+    FieldSpec::new("average", Kind::Num(Unit::Celsius)),
     // What the kernel calls the hottest sensor: "Tctl", "Package id 0", "Composite".
-    FieldSpec {
-        name: "label",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("label", Kind::Text),
     // The driver the reading came from: "k10temp", "coretemp", "nvme".
-    FieldSpec {
-        name: "chip",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("chip", Kind::Text),
 ];
 
 const CLASS: &str = "/sys/class/hwmon";

@@ -43,6 +43,22 @@ format = "Hello World"
 
 #[test]
 #[ignore = "requires DBAR_TEST_COMPOSITOR=1 and an isolated Wayland compositor"]
+fn reload_preserves_the_configured_autohide_height() {
+    let config = RELOAD_BAR.replace("height = 30", "height = 30\nmargin = 6\nautohide = true");
+    let (mut app, mut queue) = compositor_app(&config);
+    for height in [HIDDEN_HEIGHT, 36] {
+        if height != HIDDEN_HEIGHT {
+            app.toggle_pinned();
+            queue.roundtrip(&mut app).unwrap();
+        }
+        assert_eq!(app.bars[0].height, height);
+        assert!(app.reconfigure(Config::parse(&config).unwrap()));
+        assert_eq!(app.bars[0].height, height);
+    }
+}
+
+#[test]
+#[ignore = "requires DBAR_TEST_COMPOSITOR=1 and an isolated Wayland compositor"]
 fn a_font_reload_forces_paint_even_when_the_frame_geometry_matches() {
     let (mut app, mut queue) = compositor_app(RELOAD_BAR);
     let before = app.bars[0].frame.clone();

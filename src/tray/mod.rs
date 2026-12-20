@@ -54,18 +54,9 @@ const BUS: &str = "org.freedesktop.DBus";
 /// An item is mostly an icon, but the wording around it is the config's business: a bar
 /// that wants the application's name beside the picture should be able to ask for it.
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "title",
-        kind: FieldKind::Text,
-    },
-    FieldSpec {
-        name: "id",
-        kind: FieldKind::Text,
-    },
-    FieldSpec {
-        name: "status",
-        kind: FieldKind::Text,
-    },
+    FieldSpec::new("title", FieldKind::Text),
+    FieldSpec::new("id", FieldKind::Text),
+    FieldSpec::new("status", FieldKind::Text),
 ];
 
 /// How an item says it is doing, which is the one piece of state a style can key on.

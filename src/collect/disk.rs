@@ -16,32 +16,14 @@ use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
     // How much of the filesystem is in use, counting the root reserve as unavailable.
-    FieldSpec {
-        name: "percent",
-        kind: Kind::Num(Unit::Percent),
-    },
-    FieldSpec {
-        name: "used",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "total",
-        kind: Kind::Num(Unit::Bytes),
-    },
+    FieldSpec::new("percent", Kind::Num(Unit::Percent)),
+    FieldSpec::new("used", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("total", Kind::Num(Unit::Bytes)),
     // What an ordinary program can still write.
-    FieldSpec {
-        name: "available",
-        kind: Kind::Num(Unit::Bytes),
-    },
+    FieldSpec::new("available", Kind::Num(Unit::Bytes)),
     // What is unused, including the part only root may touch.
-    FieldSpec {
-        name: "free",
-        kind: Kind::Num(Unit::Bytes),
-    },
-    FieldSpec {
-        name: "path",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("free", Kind::Num(Unit::Bytes)),
+    FieldSpec::new("path", Kind::Text),
 ];
 
 pub struct Disk {

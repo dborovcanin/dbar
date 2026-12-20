@@ -51,11 +51,8 @@ pub struct CommandSpec {
     /// Whether every line of a run is a reading of its own, rather than the last one
     /// being the answer. One command, several places to report on.
     pub pages: bool,
-    /// Declared in the config, because dbar cannot know what somebody else's program
-    /// prints, and leaked while the config is read so the thread parsing that program's
-    /// output can hold it. A reload reads the file again and leaks another one; see the
-    /// note where they are made.
-    pub fields: &'static [FieldSpec],
+    /// Shared with the worker that parses this command's output.
+    pub fields: std::sync::Arc<[FieldSpec]>,
     /// How long one run is given before it is stopped. Part of what makes two specs
     /// different, like the schedule: two modules that run the same program but disagree
     /// about how long to wait for it are asking for two different things.
@@ -129,7 +126,7 @@ impl Which {
         }
     }
 
-    pub fn fields(&self) -> &'static [FieldSpec] {
+    pub fn fields(&self) -> &[FieldSpec] {
         match self {
             Which::Audio => audio::FIELDS,
             Which::Media => media::FIELDS,
@@ -142,7 +139,7 @@ impl Which {
             Which::Disk(_) => disk::FIELDS,
             Which::Network(_) => network::FIELDS,
             Which::Time => time::FIELDS,
-            Which::Command(spec) => spec.fields,
+            Which::Command(spec) => &spec.fields,
         }
     }
 

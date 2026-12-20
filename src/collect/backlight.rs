@@ -12,14 +12,8 @@ use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Unit, Value};
 
 pub const FIELDS: &[FieldSpec] = &[
-    FieldSpec {
-        name: "brightness",
-        kind: Kind::Num(Unit::Percent),
-    },
-    FieldSpec {
-        name: "device",
-        kind: Kind::Text,
-    },
+    FieldSpec::new("brightness", Kind::Num(Unit::Percent)),
+    FieldSpec::new("device", Kind::Text),
 ];
 
 const CLASS: &str = "/sys/class/backlight";

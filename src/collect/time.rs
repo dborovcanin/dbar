@@ -10,10 +10,7 @@ use anyhow::Result;
 use super::{Collector, Reading};
 use crate::status::{FieldSpec, Fields, Kind, State, Value};
 
-pub const FIELDS: &[FieldSpec] = &[FieldSpec {
-    name: "now",
-    kind: Kind::Time,
-}];
+pub const FIELDS: &[FieldSpec] = &[FieldSpec::new("now", Kind::Time)];
 
 pub struct Time;
 
