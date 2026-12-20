@@ -1217,6 +1217,8 @@ impl ClickActions {
 
 #[derive(Debug, Clone)]
 pub struct Module {
+    /// Only this occurrence renders a provider outage, even for repeated names.
+    pub provider_diagnostic: bool,
     pub name: String,
     pub source: Source,
     /// How often the source behind this module is read. Only native sources are read by
@@ -2101,6 +2103,23 @@ impl Config {
         };
 
         share_command_fields(&mut positions)?;
+        for group in positions
+            .iter_mut()
+            .flat_map(|position| &mut position.groups)
+        {
+            let slot = if group.wildcard {
+                group.modules.first_mut()
+            } else {
+                group
+                    .modules
+                    .iter_mut()
+                    .find(|m| m.source == Source::Provider)
+            };
+            if let Some(module) = slot {
+                module.provider_diagnostic = true;
+                break;
+            }
+        }
 
         let config = Config {
             bar,
@@ -3196,6 +3215,7 @@ fn resolve_group(
         claimed_here.push((module_name.clone(), claimed));
 
         modules.push(Module {
+            provider_diagnostic: false,
             name: module_name.clone(),
             source,
             interval,
@@ -3304,6 +3324,7 @@ fn resolve_group(
         wildcard,
         modules: if wildcard && modules.is_empty() {
             vec![Module {
+                provider_diagnostic: false,
                 name: "*".to_string(),
                 source: Source::Provider,
                 interval: None,

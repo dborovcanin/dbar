@@ -1051,6 +1051,22 @@ fn a_cut_lands_between_characters_however_wide_they_are() {
 }
 
 #[test]
+fn provider_failure_has_one_slot_even_with_wildcards_and_repeated_names() {
+    for groups in [
+        "[group.a]\nmodules=['wifi']\n[group.b]\nmodules=['wifi']",
+        "[group.a]\nmodules=['wifi']\n[group.b]\nmodules=['*']",
+        "[group.a]\nmodules=['*','cpu']\n[group.b]\nmodules=['cpu']\n[module.cpu]\nsource='cpu'",
+    ] {
+        let config = format!("[left]\ngroups=['a','b']\n{groups}");
+        let cfg = Config::parse(&config).unwrap();
+        let items = crate::status::i3bar::unavailable(&cfg);
+        let frame = frame_of(&config, &items);
+        assert_eq!(frame.groups.len(), 1);
+        assert_eq!(frame.groups[0].modules[0].text, "i3bar unavailable");
+    }
+}
+
+#[test]
 fn provider_failure_leaves_native_modules_on_the_bar() {
     let config = r##"
 [bar.background]

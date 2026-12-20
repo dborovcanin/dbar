@@ -1070,9 +1070,17 @@ fn collect<'g, 'i>(group: &'g GroupCfg, inputs: &Inputs<'i>) -> Vec<Candidate<'g
         decoration: None,
     };
 
+    let visible = |module: &ModuleCfg, item: &StatusItem| {
+        item.state != crate::status::State::Error || module.provider_diagnostic
+    };
     if group.wildcard {
         if let Some(module) = group.modules.first() {
-            out.extend(items.iter().map(|item| from_item(module, item)));
+            out.extend(
+                items
+                    .iter()
+                    .filter(|item| visible(module, item))
+                    .map(|item| from_item(module, item)),
+            );
         }
         return out;
     }
@@ -1127,7 +1135,7 @@ fn collect<'g, 'i>(group: &'g GroupCfg, inputs: &Inputs<'i>) -> Vec<Candidate<'g
             }
             Source::Provider => {
                 for item in items {
-                    if item.id.as_deref() == Some(module.name.as_str()) {
+                    if item.id.as_deref() == Some(module.name.as_str()) && visible(module, item) {
                         out.push(from_item(module, item));
                     }
                 }

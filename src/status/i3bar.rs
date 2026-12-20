@@ -69,10 +69,7 @@ pub const FIELDS: &[FieldSpec] = &[
 /// Use one provider slot for the diagnostic so other sources keep their
 /// usual layout and hit targets. Wildcard groups already take every item.
 pub fn unavailable(config: &config::Config) -> Vec<StatusItem> {
-    let Some(module) = config
-        .modules()
-        .find(|m| m.source == config::Source::Provider)
-    else {
+    let Some(module) = config.modules().find(|m| m.provider_diagnostic) else {
         return Vec::new();
     };
     vec![StatusItem {
