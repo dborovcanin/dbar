@@ -196,7 +196,7 @@ struct ProviderProcess {
     /// Its place among the programs dbar is running, held for as long as it runs so a
     /// signalled bar stops it and whatever it started - a provider is somebody else's
     /// program, and i3status-rs and py3status both shell out for what they cannot read.
-    _listed: crate::proc::Listed,
+    listed: crate::proc::Listed,
 }
 
 pub struct I3BarProvider {
@@ -229,10 +229,7 @@ impl I3BarProvider {
         let stdout = child.stdout.take().expect("stdout was piped");
         let stdin = child.stdin.take();
 
-        let process = ProviderProcess {
-            child,
-            _listed: listed,
-        };
+        let process = ProviderProcess { child, listed };
         let clicks = match stdin {
             None => None,
             Some(stdin) => {
@@ -326,7 +323,9 @@ impl Drop for ProviderProcess {
     fn drop(&mut self) {
         crate::proc::stop(self.child.id(), libc::SIGKILL);
         let _ = self.child.kill();
-        let _ = self.child.wait();
+        if self.listed.release() {
+            let _ = self.child.wait();
+        }
     }
 }
 

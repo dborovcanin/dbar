@@ -69,16 +69,26 @@ pub fn stopping() -> bool {
 }
 
 /// A program's place in the table, given up when the program is done with.
-pub struct Listed(Option<usize>);
+pub struct Listed(Option<(usize, i32)>);
+
+impl Listed {
+    /// Retire a killed group before reaping its leader. If shutdown took the
+    /// slot first it still needs that PID reserved for its final signal.
+    pub fn release(&mut self) -> bool {
+        self.0.take().is_none_or(|(at, pid)| {
+            GROUPS[at]
+                .compare_exchange(pid, 0, Ordering::AcqRel, Ordering::Acquire)
+                .is_ok()
+        })
+    }
+}
 
 impl Drop for Listed {
     fn drop(&mut self) {
         if stopping() {
             return;
         }
-        if let Some(at) = self.0 {
-            GROUPS[at].store(0, Ordering::Release);
-        }
+        self.release();
     }
 }
 
@@ -121,7 +131,7 @@ fn list(pid: u32) -> Listed {
             .compare_exchange(0, pid, Ordering::AcqRel, Ordering::Acquire)
             .is_ok()
         {
-            return Listed(Some(at));
+            return Listed(Some((at, pid)));
         }
     }
     // The config was checked against `AT_ONCE` when it was read, so this is a bug rather
@@ -146,8 +156,10 @@ pub fn stop_all() {
     // and the telling.
     STOPPING.store(true, Ordering::Release);
     let mut any = false;
-    for slot in &GROUPS {
-        let pid = slot.load(Ordering::Acquire);
+    let mut claimed = [0; AT_ONCE];
+    for (slot, held) in GROUPS.iter().zip(&mut claimed) {
+        let pid = slot.swap(0, Ordering::AcqRel);
+        *held = pid;
         if pid > 0 {
             signal_group(pid, libc::SIGTERM);
             any = true;
@@ -159,6 +171,10 @@ pub fn stop_all() {
     // Asking is not telling. A program that traps the signal, or ignores it, is still
     // there afterwards - and the bar is about to stop being the thing that could notice.
     pause(GRACE);
+    for pid in claimed {
+        signal_group(pid, libc::SIGKILL);
+    }
+    // Catch programs started during the grace period.
     for slot in &GROUPS {
         let pid = slot.swap(0, Ordering::AcqRel);
         if pid > 0 {
@@ -260,6 +276,19 @@ mod tests {
             slot.store(0, std::sync::atomic::Ordering::Release);
         }
         held
+    }
+
+    #[test]
+    fn shutdown_owns_the_leader_even_if_the_slot_is_reused() {
+        let _alone = alone();
+        let mut first = super::list(101);
+        assert_eq!(
+            super::GROUPS[0].swap(0, std::sync::atomic::Ordering::AcqRel),
+            101
+        );
+        let mut second = super::list(102);
+        assert!(!first.release());
+        assert!(second.release());
     }
 
     #[test]

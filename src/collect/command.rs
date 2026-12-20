@@ -267,7 +267,7 @@ fn last_word(output: &str) -> Option<&str> {
 /// not supposed to be doing while nothing is happening.
 fn run_to_end(program: &str, args: &[String], timeout: Duration) -> Result<String> {
     // Listed for as long as it runs, so a bar that is stopped stops it too.
-    let (mut child, _listed) = crate::proc::spawn(&mut configured(program, args))
+    let (mut child, mut listed) = crate::proc::spawn(&mut configured(program, args))
         .with_context(|| format!("spawning {program}"))?;
     let mut stdout = child.stdout.take().context("stdout was piped")?;
 
@@ -283,7 +283,7 @@ fn run_to_end(program: &str, args: &[String], timeout: Duration) -> Result<Strin
     // given, and that looks exactly like a command that finished.
     let Ended::Output(output) = ended else {
         // `reap` kills and waits, so nothing is left behind.
-        reap(&mut child);
+        reap(&mut child, &mut listed);
         match ended {
             Ended::Flooded => {
                 anyhow::bail!("{program} printed more than {OUTPUT_LIMIT} bytes and was stopped")
@@ -292,14 +292,14 @@ fn run_to_end(program: &str, args: &[String], timeout: Duration) -> Result<Strin
         }
     };
     if !exited_by(&child, deadline).context("waiting for the command")? {
-        reap(&mut child);
+        reap(&mut child, &mut listed);
         anyhow::bail!("{program} had said everything but had not exited after {timeout:?}");
     }
     // The run is over, and so is whatever it left running. A command that forks and
     // returns - `something &`, a pipeline whose head exits first - would otherwise leave
     // that behind at every interval, orphaned into a group nothing is watching any more,
     // and a bar stopping later has no way left to find it.
-    let Some(status) = finish(&mut child) else {
+    let Some(status) = finish(&mut child, &mut listed) else {
         anyhow::bail!("{program} was stopped with the bar");
     };
     if !status.success() {
@@ -392,7 +392,7 @@ fn run_once(
 ) -> Result<()> {
     // A streaming command runs for as long as the bar does, which makes it the one most
     // likely to be running when the bar is stopped.
-    let (mut child, _listed) = crate::proc::spawn(&mut configured(program, args))
+    let (mut child, mut listed) = crate::proc::spawn(&mut configured(program, args))
         .with_context(|| format!("spawning {program}"))?;
 
     let stdout = child.stdout.take().context("stdout was piped")?;
@@ -400,7 +400,7 @@ fn run_once(
         let line = match line {
             Ok(line) => line,
             Err(e) => {
-                reap(&mut child);
+                reap(&mut child, &mut listed);
                 return Err(e).context("reading a line");
             }
         };
@@ -418,18 +418,19 @@ fn run_once(
             .is_err()
         {
             // The bar has gone; take the command with it.
-            reap(&mut child);
+            reap(&mut child, &mut listed);
             return Ok(());
         }
     }
     // EOF ends a stream even on a clean exit. Give the leader a moment to
     // report its status, but never wait indefinitely on a closed stdout.
-    if let Ok(true) = exited_by(&child, Instant::now() + Duration::from_millis(50))
-        && let Some(status) = finish(&mut child)
-    {
+    if let Ok(true) = exited_by(&child, Instant::now() + Duration::from_millis(50)) {
+        let Some(status) = finish(&mut child, &mut listed) else {
+            return Ok(());
+        };
         anyhow::bail!("stream ended with {status}");
     }
-    reap(&mut child);
+    reap(&mut child, &mut listed);
     anyhow::bail!("stream closed its output")
 }
 
@@ -467,10 +468,10 @@ fn exited_by(child: &Child, deadline: Instant) -> std::io::Result<bool> {
 ///
 /// The leader must still be unreaped: its id is the group's, and reaping it first
 /// lets an emptied group's id go to another process before the signal lands.
-fn finish(child: &mut Child) -> Option<ExitStatus> {
+fn finish(child: &mut Child, listed: &mut crate::proc::Listed) -> Option<ExitStatus> {
     crate::proc::stop(child.id(), libc::SIGKILL);
     // As in `reap`: while the bar stops, `stop_all` still signals this id.
-    if crate::proc::stopping() {
+    if !listed.release() {
         return None;
     }
     child.wait().ok()
@@ -497,7 +498,7 @@ fn configured(program: &str, args: &[String]) -> Command {
 /// The whole process group goes, not only the child: `configured` gave the command a group
 /// of its own, so its group id is its process id and one signal reaches every descendant
 /// that has not left the group of its own accord.
-fn reap(child: &mut Child) {
+fn reap(child: &mut Child, listed: &mut crate::proc::Listed) {
     // The whole group, not only the child: a command that has run out of time has usually
     // run out of it inside something it started. The child has not been waited on yet, so
     // its id, which is its group's, has not been given to anything else.
@@ -507,7 +508,7 @@ fn reap(child: &mut Child) {
     // and waiting here is what would let the kernel hand the id to somebody else first.
     // Nothing is leaked by not waiting: the bar is about to be gone, and what it leaves
     // behind is somebody else's to collect.
-    if crate::proc::stopping() {
+    if !listed.release() {
         return;
     }
     let _ = child.wait();
