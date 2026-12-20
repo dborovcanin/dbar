@@ -59,10 +59,10 @@ clippy:
 
 install:
 	$(AS_USER) $(MAKE) prod
-	$(SUDO) install -Dm755 target/release/$(BIN) $(BINDIR)/$(BIN)
+	$(SUDO) install -Dm755 target/release/$(BIN) "$(BINDIR)/$(BIN)"
 
 uninstall:
-	$(SUDO) rm -f $(BINDIR)/$(BIN)
+	$(SUDO) rm -f "$(BINDIR)/$(BIN)"
 
 clean:
 	$(CARGO) clean
