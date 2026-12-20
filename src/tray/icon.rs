@@ -235,7 +235,12 @@ fn dimensions_fit(width: u32, height: u32) -> bool {
 /// and resampled after: it is the one kind of artwork that has no size of its own, and
 /// asking for the size wanted is both sharper and cheaper than asking for another.
 fn from_svg(bytes: &[u8], target: u32) -> Option<Raster> {
-    let tree = resvg::usvg::Tree::from_data(bytes, &resvg::usvg::Options::default()).ok()?;
+    let tree = resvg::usvg::Tree::from_data(
+        bytes,
+        &resvg::usvg::Options::default(),
+        &resvg::usvg::Resolvers::default(),
+    )
+    .ok()?;
     let size = tree.size();
     if size.width() <= 0.0 || size.height() <= 0.0 {
         return None;

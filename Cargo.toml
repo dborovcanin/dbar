@@ -14,27 +14,27 @@ keywords = ["wayland", "sway", "statusbar", "layer-shell", "i3bar"]
 categories = ["command-line-utilities", "gui"]
 
 [dependencies]
-anyhow = "1.0.104"
-calloop = "0.14.4"
-calloop-wayland-source = "0.4.1"
+anyhow = "1.0.105"
+calloop = "0.14.5"
+calloop-wayland-source = "0.4.2"
 cosmic-text = "0.19.0"
-env_logger = "0.11.11"
-jiff = { version = "0.2.35", default-features = false, features = [
+env_logger = "0.11.13"
+jiff = { version = "1.1.1", default-features = false, features = [
   "std",
   "tz-system",
   "tzdb-zoneinfo",
   "perf-inline",
 ] }
 libc = "0.2.189"
-log = "0.4.34"
+log = "0.4.35"
 pipewire = "0.10.1"
 # Icon themes ship their artwork as SVG, and a tray draws whatever an application
 # points at. Text, system fonts and embedded raster images are all turned off: no
 # icon in any theme installed here uses them.
-resvg = { version = "0.45", default-features = false }
-serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.151"
-signal-hook = { version = "0.4.4", default-features = false, features = [
+resvg = { version = "0.51", default-features = false }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+signal-hook = { version = "0.4.6", default-features = false, features = [
   "iterator",
 ] }
 smithay-client-toolkit = "0.21.1"
@@ -42,8 +42,8 @@ smithay-client-toolkit = "0.21.1"
 # crates and two PNG decoders in the binary, and dbar calls into both - icon.rs
 # decodes PNG through this one and renders SVG through resvg's. Move it only
 # together with resvg.
-tiny-skia = "0.11.4"
-toml = "1.1.5"
+tiny-skia = "0.12.0"
+toml = "1.2.3"
 wayland-client = "0.31.15"
 
 [profile.release]

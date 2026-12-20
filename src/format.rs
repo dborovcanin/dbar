@@ -925,7 +925,7 @@ fn format_str(text: &str, args: &StrArgs, out: &mut String) {
 /// correctly, and chasing the remainder would mean keeping our own list of every
 /// specifier the calendar understands.
 fn check_pattern(pattern: &str) -> Result<()> {
-    let at = jiff::Timestamp::UNIX_EPOCH.to_zoned(jiff::tz::TimeZone::UTC);
+    let at = jiff::Timestamp::UNIX_EPOCH.to_zoned_datetime(jiff::tz::TimeZone::UTC);
     let rendered = jiff::fmt::strtime::format(pattern, &at)
         .map_err(|e| anyhow!("in .time(f:{pattern:?}): {e}"))?;
     if !pattern.contains("%%") && rendered.contains('%') {
@@ -946,8 +946,8 @@ fn format_time(
         return false;
     };
     let zoned = match zone {
-        Some(zone) => at.to_zoned(zone.clone()),
-        None => at.to_zoned(jiff::tz::TimeZone::system()),
+        Some(zone) => at.to_zoned_datetime(zone.clone()),
+        None => at.to_zoned_datetime(jiff::tz::TimeZone::system()),
     };
     // The pattern was checked when the config was read, so a failure here is a clock the
     // calendar cannot express rather than a typo, and what it got as far as is taken back.
