@@ -793,10 +793,11 @@ compositor coverage, documentation and community size. dbar's claim is narrower 
 native sources, event-driven scheduling, no toolkit, no stylesheet, no helper
 process - and it is worth making only while it stays true.
 
-Breaking configuration changes are still possible before a stable release, but
-they are not free merely because the project is young. A change must make the
-standalone configuration clearer or remove a real architectural limitation, and
-must update the default, showcase and README together.
+From 1.0 the configuration file is a stable interface: a configuration that
+loads on one 1.x release loads on the next, and breaking it takes a new major
+version. Even then, a change must make the standalone configuration clearer or
+remove a real architectural limitation, and must update the default, showcase and
+README together.
 
 ## 16. Testing requirements
 
